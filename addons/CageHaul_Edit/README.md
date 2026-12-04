@@ -1,6 +1,6 @@
 # Cage Haul
 
-Cages learned battle pets in batches for WoW Retail, Midnight 12.1.5 (US build 70961, November 17, 2026). All eligible copies are included, even the last copy of a species, favorites, named pets and leveled pets. The cages go into your bags.
+Cages learned battle pets in batches for WoW Retail, Midnight 12.1.7. All eligible copies are included, even the last copy of a species, favorites, named pets and leveled pets. The cages go into your bags.
 
 1. Extract `CageHaul_Edit` directly into `_retail_/Interface/AddOns` and start WoW.
 2. Click the pet trap on the minimap or type `/cagehaul` to open or close the panel with **Cage Pets**, **Deposit**, **Retrieve**, and **Learn**. Drag the minimap button to move it around the rim. `/cagehaul status` shows the eligible count, free bag slots, and reasons pets were skipped.

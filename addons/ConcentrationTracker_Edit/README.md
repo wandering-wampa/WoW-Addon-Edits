@@ -1,6 +1,6 @@
 # ConcentrationTracker_Edit
 
-The `addons/ConcentrationTracker_Edit` directory contains the customized addon packaged for WoW Retail, based on Concentration Tracker 3.9.58 by IceDNicco.
+The `addons/ConcentrationTracker_Edit` directory contains the customized addon packaged for WoW Retail 12.1.7, based on Concentration Tracker 3.9.58 by IceDNicco.
 
 Upstream: https://www.curseforge.com/wow/addons/concentration-tracker
 

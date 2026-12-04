@@ -3,7 +3,7 @@
 A Retail edit of **Profession Assistance 6.3.1** by **Dragonfreaky**, adding
 Auctionator prices beside the materials in its tooltips.
 
-Target: **WoW Retail / Midnight 12.1.5** (TOC 120100 / 120105).
+Target: **WoW Retail / Midnight 12.1.7** (TOC 120100 / 120105 / 120107).
 Integration checked against **Auctionator 342** on **November 8, 2026**.
 Prices come from the user's Auctionator database for the active realm/region.
 

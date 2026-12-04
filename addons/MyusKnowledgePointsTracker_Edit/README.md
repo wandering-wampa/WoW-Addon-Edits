@@ -2,7 +2,7 @@
 
 Personal customization of **Myu's Knowledge Points Tracker 0.9.0**, dated
 **November 8, 2026**. Custom version: **0.9.0-native.8**. Targets **WoW Retail /
-Midnight**, interface **120100 / 120105**, with the upstream Dragonflight, The War
+Midnight**, interface **120100 / 120105 / 120107**, with the upstream Dragonflight, The War
 Within, and Midnight profession data. No region or realm restrictions were added.
 
 ## Custom changes
