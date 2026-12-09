@@ -191,8 +191,14 @@ SlashCmdList.CRITTERDECK = function(msg)
         db.settings.showMinimap = not db.settings.showMinimap
         if ns.RefreshMinimap then ns.RefreshMinimap() end
         ns.Print("Minimap button " .. (db.settings.showMinimap and "shown" or "hidden") .. ".")
+    elseif cmd == "breedformat" or cmd == "breeds" then
+        local db = ns.GetDB()
+        local order = { letters = "numbers", numbers = "both", both = "letters" }
+        db.settings.breedFormat = order[db.settings.breedFormat or "letters"] or "letters"
+        ns:Emit("PET_CACHE_UPDATED")
+        ns.Print("Breed display format: " .. db.settings.breedFormat)
     elseif cmd == "help" then
-        ns.Print("Commands: /cdeck (toggle window), /cdeck import, /cdeck load <name>, /cdeck tracker, /cdeck dock, /cdeck minimap, /cdeck step")
+        ns.Print("Commands: /cdeck (toggle window), /cdeck import, /cdeck load <name>, /cdeck tracker, /cdeck dock, /cdeck minimap, /cdeck breeds, /cdeck step")
     else
         if ns.ToggleStandalone then ns.ToggleStandalone() end
     end

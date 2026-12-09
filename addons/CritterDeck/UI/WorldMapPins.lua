@@ -74,13 +74,33 @@ function WorldMapPins:SetWaypointForSpecies(mapID, speciesID)
     return false
 end
 
+function WorldMapPins:GetTamerPOIsForMap(mapID)
+    if not ns.GetDB().settings.showTamerPins then return {} end
+    return (ns.TAMER_POIS and ns.TAMER_POIS[tonumber(mapID) or 0]) or {}
+end
+
 function WorldMapPins:GetPinsForMap(mapID)
     local raw = ns.ZoneTracker:GetMapSightings(mapID)
     local out = {}
     for _, pin in ipairs(raw) do
         if self:PassesFilter(pin.speciesID) then
-            out[#out + 1] = pin
+            out[#out + 1] = {
+                kind = "wild",
+                speciesID = pin.speciesID,
+                x = pin.x,
+                y = pin.y,
+            }
         end
+    end
+    for _, poi in ipairs(self:GetTamerPOIsForMap(mapID)) do
+        out[#out + 1] = {
+            kind = poi.kind,
+            poiID = poi.id,
+            name = poi.name,
+            desc = poi.desc,
+            x = poi.x,
+            y = poi.y,
+        }
     end
     return out
 end
@@ -162,10 +182,14 @@ local function AcquireOverlayRow(parent, idx)
         if not self.speciesID then return end
         if WorldMapPins.highlightSpeciesID == self.speciesID then
             WorldMapPins.highlightSpeciesID = nil
+            WorldMapPins.statusMsg = ""
         else
             WorldMapPins.highlightSpeciesID = self.speciesID
-            if self.mapID then
-                WorldMapPins:SetWaypointForSpecies(self.mapID, self.speciesID)
+            local set = self.mapID and WorldMapPins:SetWaypointForSpecies(self.mapID, self.speciesID) or false
+            if set then
+                WorldMapPins.statusMsg = "|cff33ff66Waypoint set for " .. (self.entry and self.entry.name or "pet") .. ".|r"
+            else
+                WorldMapPins.statusMsg = "|cffffd200No spawn pin yet — hover or battle one in this zone to pin it.|r"
             end
         end
         WorldMapPins:RefreshAll()
@@ -194,7 +218,7 @@ end
 function WorldMapPins:CreateMapOverlay(canvasContainer)
     if self.overlay then return self.overlay end
     local panel = ns.Style.CreateInset(canvasContainer, nil, true)
-    panel:SetSize(236, 232)
+    panel:SetSize(244, 254)
     panel:SetPoint("TOPLEFT", canvasContainer, "TOPLEFT", 12, -40)
     panel:SetFrameStrata("HIGH")
     panel:SetFrameLevel((canvasContainer:GetFrameLevel() or 1) + 40)
@@ -235,9 +259,16 @@ function WorldMapPins:CreateMapOverlay(canvasContainer)
     local scroll, child = ns.Style.CreateSlimScroll(panel, "CritterDeckMapOverlayScroll")
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", 6, -64)
-    scroll:SetPoint("BOTTOMRIGHT", -20, 6)
+    scroll:SetPoint("BOTTOMRIGHT", -20, 32)
     panel.scroll = scroll
     panel.content = child
+
+    local statusFooter = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    statusFooter:SetPoint("BOTTOMLEFT", 8, 6)
+    statusFooter:SetPoint("BOTTOMRIGHT", -8, 6)
+    statusFooter:SetJustifyH("LEFT")
+    statusFooter:SetWordWrap(true)
+    panel.statusFooter = statusFooter
 
     self.overlay = panel
     return panel
@@ -308,6 +339,13 @@ function WorldMapPins:RefreshOverlay()
         self.overlayRows[i]:Hide()
     end
     panel.content:SetHeight(math.max(1, shown * OVERLAY_ROW_H))
+    if panel.statusFooter then
+        local sightingCount = #(ns.ZoneTracker:GetMapSightings(mapID) or {})
+        local tamerCount = #self:GetTamerPOIsForMap(mapID)
+        panel.statusFooter:SetText((self.statusMsg and self.statusMsg ~= "")
+            and self.statusMsg
+            or string.format("|cffaaaaaa%d recorded wild pins, %d tamers on map|r", sightingCount, tamerCount))
+    end
     panel:Show()
 end
 
@@ -324,6 +362,12 @@ function WorldMapPins:HookTrackingMenu()
                 function() return (ns.GetDB().settings.mapPinFilter or "upgrades") == mode end,
                 function() WorldMapPins:SetFilter(mode) end)
         end
+        root:CreateCheckbox("Show Pet Tamers & Stables",
+            function() return ns.GetDB().settings.showTamerPins ~= false end,
+            function()
+                ns.GetDB().settings.showTamerPins = not (ns.GetDB().settings.showTamerPins ~= false)
+                WorldMapPins:RefreshAll()
+            end)
         root:CreateCheckbox("Show Zone Wild Pets Panel",
             function() return ns.GetDB().settings.showMapOverlay == true end,
             function() WorldMapPins:ToggleMapOverlay() end)
@@ -450,41 +494,63 @@ function WorldMapPins:Install()
                     if ring.SetAtlas then ring:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
                     pin.ring = ring
                     pin:SetScript("OnEnter", function(p)
-                        if p.speciesID and GameTooltip then
+                        if not GameTooltip then return end
+                        GameTooltip:SetOwner(p, "ANCHOR_RIGHT")
+                        if p.pinKind == "tamer" or p.pinKind == "stable" then
+                            GameTooltip:SetText(p.pinName or "Pet Tamer")
+                            if p.pinDesc and p.pinDesc ~= "" then
+                                GameTooltip:AddLine(p.pinDesc, 1, 0.82, 0)
+                            end
+                            GameTooltip:AddLine("Click to set waypoint.", 0.7, 0.9, 1)
+                        elseif p.speciesID then
                             local info = ns.PetCache:GetSpeciesInfo(p.speciesID)
                             local bestR = ns.PetCache:GetHighestOwnedRarity(p.speciesID)
                             local rar = ns.RARITY_COLORS[bestR]
-                            GameTooltip:SetOwner(p, "ANCHOR_RIGHT")
                             GameTooltip:SetText(info and info.name or ("Species " .. p.speciesID))
                             GameTooltip:AddLine(bestR == 0 and "|cffff5555Uncollected Wild Pet|r"
                                 or ("Owned: " .. ns.ColorText(rar and rar.name or "?", rar and rar.hex or "ffffffff")), 1, 1, 1)
                             GameTooltip:AddLine("Click to set waypoint.", 0.7, 0.9, 1)
-                            GameTooltip:Show()
                         end
+                        GameTooltip:Show()
                     end)
                     pin:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
                     pin:SetScript("OnClick", function(p)
                         if p.mapID and p.x and p.y then
-                            local info = ns.PetCache:GetSpeciesInfo(p.speciesID)
-                            WorldMapPins:SetWaypoint(p.mapID, p.x, p.y, info and info.name or "Wild Pet")
+                            local title = p.pinName
+                            if not title and p.speciesID then
+                                local info = ns.PetCache:GetSpeciesInfo(p.speciesID)
+                                title = info and info.name or "Wild Pet"
+                            end
+                            WorldMapPins:SetWaypoint(p.mapID, p.x, p.y, title or "Pet Location")
                         end
                     end)
                     WorldMapPins.pins[i] = pin
                 end
                 pin:SetParent(canvas)
                 pin.mapID = mapID
+                pin.pinKind = entry.kind
+                pin.pinName = entry.name
+                pin.pinDesc = entry.desc
                 pin.speciesID = entry.speciesID
                 pin.x = entry.x
                 pin.y = entry.y
-                local info = ns.PetCache:GetSpeciesInfo(entry.speciesID)
-                pin.icon:SetTexture((info and info.icon) or "Interface\\Icons\\INV_Pet_BattlePetTraining")
-                local bestR = ns.PetCache:GetHighestOwnedRarity(entry.speciesID)
-                if bestR == 0 then
-                    pin.ring:SetVertexColor(1, 0.25, 0.25, 1)
-                elseif bestR < 4 then
-                    pin.ring:SetVertexColor(0.25, 0.85, 1, 1)
+                if entry.kind == "tamer" then
+                    pin.icon:SetTexture("Interface\\Icons\\Tracking_WildPet")
+                    pin.ring:SetVertexColor(1.0, 0.82, 0.0, 1)
+                elseif entry.kind == "stable" then
+                    pin.icon:SetTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
+                    pin.ring:SetVertexColor(0.35, 0.9, 0.45, 1)
                 else
-                    pin.ring:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+                    local info = ns.PetCache:GetSpeciesInfo(entry.speciesID)
+                    pin.icon:SetTexture((info and info.icon) or "Interface\\Icons\\INV_Pet_BattlePetTraining")
+                    local bestR = ns.PetCache:GetHighestOwnedRarity(entry.speciesID)
+                    if bestR == 0 then
+                        pin.ring:SetVertexColor(1, 0.25, 0.25, 1)
+                    elseif bestR < 4 then
+                        pin.ring:SetVertexColor(0.25, 0.85, 1, 1)
+                    else
+                        pin.ring:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+                    end
                 end
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", canvas, "TOPLEFT", entry.x * cw, -entry.y * ch)

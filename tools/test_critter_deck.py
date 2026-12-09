@@ -747,14 +747,37 @@ local zp = ns.ZoneTracker:GetZoneProgress(37, "Elwynn Forest")
 assert(zp.total == 3 and zp.missing == 1 and zp.upgradeable == 1 and zp.rareCount == 1)
 assert(zp.pets[1].speciesID == 847 and zp.pets[1].condition:find("Rain", 1, true))
 
--- BattleHUD renders script bar, enemy tracker with alerts, AND auto-opens Battle Strategy Notes Card!
+-- BattleHUD renders script bar, enemy 2x3 tracker, dedicated upgrade banner, unit frame breed badges, unit tooltip hook, AND 6-pet switcher!
+battleState.active[1] = 1
+local ah, ap, as = ns.Breed:PredictStats(1563, 5, 25, 4)
+battleState.pets[1][1].maxHP, battleState.pets[1][1].hp, battleState.pets[1][1].power, battleState.pets[1][1].speed = ah, ah, ap, as
+PetBattleFrame = makeObj()
+PetBattleFrame.ActiveAlly = makeObj(PetBattleFrame)
+PetBattleFrame.ActiveEnemy = makeObj(PetBattleFrame)
+PetBattleFrame.Ally2 = makeObj(PetBattleFrame)
+PetBattleFrame.Enemy2 = makeObj(PetBattleFrame)
+function PetBattleUnitTooltip_UpdateForUnit(tip, owner, idx) end
+
 ns.BattleHUD:Refresh()
 assert(ns.BattleHUD.scriptBar:IsShown() and ns.BattleHUD.enemyBar:IsShown())
+assert(ns.BattleHUD.upgradeBanner and ns.BattleHUD.upgradeBanner:IsShown())
+assert(ns.BattleHUD.upgradeBanner.text:GetText():find("NEW: Goldfish", 1, true))
+assert(ns.BattleHUD.upgradeBanner.text:GetText():find("UPGRADE: Elwynn Lamb", 1, true))
+assert(ns.BattleHUD.unitBreedBadges.ally1 and ns.BattleHUD.unitBreedBadges.ally1:IsShown())
 assert(ns.BattleHUD.notesPopup and ns.BattleHUD.notesPopup:IsShown())
 assert(ns.BattleHUD.notesPopup.TitleContainer.TitleText:GetText() == "Deebs, Tyri and Puzzle")
 assert(ns.BattleHUD.notesPopup.noteFs:GetText():find("Keep leveling pet safe!", 1, true))
-assert(ns.BattleHUD.enemyBar.alertLine:GetText():find("NEW: Goldfish", 1, true))
-assert(ns.BattleHUD.enemyBar.alertLine:GetText():find("UPGRADE: Elwynn Lamb", 1, true))
+-- Verify PetBattleUnitTooltip_UpdateForUnit hook appends breed & upgrade info
+local pbTip = makeObj()
+PetBattleUnitTooltip_UpdateForUnit(pbTip, 2, 1)
+assert(pbTip.CritterDeckBattleBreed and pbTip.CritterDeckBattleBreed:GetText():find("Uncollected Pet!", 1, true))
+-- Verify enhanced 6-pet battle switcher opens and swaps on click
+ns.BattleHUD:ToggleSwitcher()
+assert(ns.BattleHUD.switcher and ns.BattleHUD.switcher:IsShown())
+assert(ns.BattleHUD.switcher.cards[1][1]:IsShown() and ns.BattleHUD.switcher.cards[2][1]:IsShown())
+ns.BattleHUD.switcher.cards[1][2].swapBtn.scripts.OnClick()
+assert(battleState.active[1] == 2 and not ns.BattleHUD.switcher:IsShown())
+assert(ns.BattleHUD.enemyBar.alertLine:GetText():find("Spd", 1, true))
 -- Cooldown text shown on Whirlpool (cd=2)
 local sawCD = false
 for i = 1, 6 do
@@ -788,9 +811,10 @@ assert(ns.WorldMapPins.mapButton.countText:GetText() == "2") -- 1 Missing + 1 Up
 -- Click canvas button to toggle in-map Zone Wild Pets overlay
 ns.WorldMapPins.mapButton.scripts.OnClick(ns.WorldMapPins.mapButton, "LeftButton")
 assert(ns.WorldMapPins.overlay and ns.WorldMapPins.overlay:IsShown())
-assert(#ns.WorldMapPins:GetPinsForMap(37) == 3) -- upgrades filter shows Goldfish(2) + Lamb(1)
+assert(#ns.WorldMapPins:GetTamerPOIsForMap(37) >= 1, "Elwynn Forest (37) must have DB2 pet tamer POI")
+assert(#ns.WorldMapPins:GetPinsForMap(37) == 3 + #ns.WorldMapPins:GetTamerPOIsForMap(37)) -- upgrades filter + DB2 tamers
 assert(ns.WorldMapPins:CycleFilter() == "missing")
-assert(#ns.WorldMapPins:GetPinsForMap(37) == 2) -- missing filter shows only Goldfish(2)
+assert(#ns.WorldMapPins:GetPinsForMap(37) == 2 + #ns.WorldMapPins:GetTamerPOIsForMap(37)) -- missing filter + DB2 tamers
 assert(ns.WorldMapPins:SetWaypointForSpecies(37, 847) and userPin.map == 37 and superTracked == true)
 -- Mouseover wild pet auto-recording
 function UnitIsWildBattlePet(u) return u == "mouseover" end

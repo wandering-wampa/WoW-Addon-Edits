@@ -9,6 +9,7 @@
 ## OptionalDeps: TomTom
 
 Data\BreedData.lua
+Data\TamerPOIData.lua
 Core\Init.lua
 Core\Database.lua
 Core\Breed.lua

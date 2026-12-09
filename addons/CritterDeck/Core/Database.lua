@@ -12,12 +12,16 @@ local DEFAULT_SETTINGS = {
     zoneTrackerCollapsed = false,
     zoneTrackerPos = nil,
     mapPinFilter = "upgrades", -- "all" | "upgrades" | "missing" | "off"
+    showTamerPins = true,
     showMapOverlay = false,
     showBattleHUD = true,
     showBattleNotes = true,
     battleNotesPos = nil,
     showEnemyTracker = true,
+    enemyBarPos = nil,
     showUpgradeAlerts = true,
+    showUnitBreeds = true,
+    breedFormat = "letters", -- "letters" ("S/S") | "numbers" ("5") | "both" ("S/S (5)")
     autoSlotQueue = true,
     queueSortMode = "manual", -- "manual" | "asc" | "desc" | "median" | "favorites"
     windowSize = { width = 703, height = 606 },

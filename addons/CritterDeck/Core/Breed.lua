@@ -12,7 +12,14 @@ function Breed:IDToCode(breedID)
     if not breedID then return nil end
     if breedID >= 13 and breedID <= 22 then breedID = breedID - 10 end
     local info = ns.BREED_STATS and ns.BREED_STATS[breedID]
-    return info and info.code or nil
+    if not info then return nil end
+    local fmt = ns.Database and ns.Database.db and ns.Database.db.settings and ns.Database.db.settings.breedFormat
+    if fmt == "numbers" then
+        return tostring(breedID)
+    elseif fmt == "both" then
+        return info.code .. " (" .. tostring(breedID) .. ")"
+    end
+    return info.code
 end
 
 function Breed:IDToLabel(breedID)
