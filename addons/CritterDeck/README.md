@@ -8,8 +8,10 @@
   * Docks directly inside `Collections -> Pet Journal` (`Shift+P`) via a native `CritterDeck` checkbox in the Pet Journal bottom bar, matching Blizzard's `LeftInset` / `PetCardInset` proportions (`y = -60` to `y = 26`) so the circular portrait, pet counter, and native header spell buttons stay unobstructed and `CollectionsJournal` is never resized.
   * One-click **Undock** opens a movable, resizable, portrait-free Retail standalone window (starts closed on login and UI reload).
 * **Team Management & Active 3-Pet Loadout:**
+  * Active Team strip above the loadout with one-click **Edit**, **Notes**, and **Script** buttons (opening a dedicated, movable **Team Notes & Script** window decoupled from the Pet Card).
   * Active 3-slot loadout cards styled with Blizzard's native `PetJournal-BattleSlot-Active` texture, pet family embossing, rarity-colored icon borders, native `PetJournal-HealthBar` / `PetJournal-ExpBar` bars, and native 2-choice ability flyout dropdowns (with locked-level overlays, full `PetJournalPrimaryAbilityTooltip`, and right-click quick-swap).
-  * Grouped team browser with native 25-unit gold category headers, favorites, win/loss tracking, and one-click smart team loading (prefers exact pet GUID, then best owned copy matching preferred breed/level/rarity/health).
+  * Full **Save / Edit Team Dialog** with custom team groups, per-slot modes (Specific Pet, Leveling, Random by family, Ignored), target NPC binding, and leveling queue HP/XP/expected-damage preferences.
+  * Grouped team browser and pre-populated **Trainer Targets** regional directory (built from Blizzard's `AreaPOI` / `UiMap` DB2s) with native 25-unit gold category headers, hover team previews, target-change floating prompt, favorites, win/loss tracking, and smart breed-preferring team loading.
   * Isolated secure utility buttons for **Revive Battle Pets**, **Battle Pet Bandage**, **Safari Hat**, and **Magical Pet Treats**.
 * **Xu-Fu & Rematch v4/v5 Import / Export:**
   * Imports single or bulk Rematch v5 base-32 strings (including breed-tagged pet codes, `ZL` leveling slots, `ZI` ignored slots, `ZR:<type>` random slots, `P:` leveling preferences, and `N:` notes) as well as legacy Rematch v4 decimal strings.
@@ -20,11 +22,11 @@
   * Hardware-event-driven **Run Next Step** Battle HUD button and keybinding (`CritterDeck: Run Next Battle Script Step`) with live next-action preview and pop-out strategy notes.
 * **Built-In Battle Pet Breed IDs:**
   * Clean-room breed deduction (`B/B`, `P/P`, `S/S`, `H/H`, `H/P`, `P/S`, `H/S`, `P/B`, `S/B`, `H/B`) backed by `Data/BreedData.lua`, generated reproducibly from Blizzard's live DB2 tables (`BattlePetBreedState`, `BattlePetSpeciesState`, `BattlePetBreedQuality`) via `tools/build_breed_data.py`.
-  * Displays breeds and Level 25 Rare stat projections across the Pet List, Loadout, Pet Card, battle pet/cage tooltips, and live pet battles.
-* **Zone Wild Pet Tracker, Battle Alerts & World Map Integration:**
-  * Collapsible **Zone Wild Pets** tracker showing current-zone rarity progress and missing/upgradeable wild pets (with weather/season notes parsed live from Blizzard's `C_PetJournal` data).
-  * In-battle **NEW**, **UPGRADE**, and **NEW BREED** wild pet alerts plus an **Enemy Ability & Cooldown Strip** displaying all 6 species abilities, type-effectiveness pips, live cooldowns, native ability tooltips, and enemy breed.
-  * Native World Map integration: hooks Blizzard's `MENU_WORLD_MAP_TRACKING` filter dropdown, places a circular Pet Paw button inside `WorldMapFrame:GetCanvasContainer()` (compatible with default World Map and Leatrix Maps), toggles a searchable in-map Zone Wild Pets overlay, and automatically records wild pet sightings on wild battle start, mouseover, and target (`UPDATE_MOUSEOVER_UNIT` / `PLAYER_TARGET_CHANGED`) with click-to-waypoint support (Blizzard waypoints and optional TomTom).
+  * Displays current breed, `[Owned]` / `[New Breed]` status, and all available Level 25 Rare breed stat comparisons across the Pet List (with hover tooltips), Loadout, Pet Card, cage/battle-pet tooltips (via a native `TooltipBackdropTemplate` companion panel), bag/vendor/AH item & world-unit tooltips (`TooltipDataProcessor`), and live pet battles.
+* **Zone Wild Pet Tracker, Battle HUD & World Map Integration:**
+  * Collapsible floating **Zone Wild Pets** tracker showing current-zone rarity progress and missing/upgradeable wild pets (with weather/season notes parsed live from Blizzard's `C_PetJournal` data).
+  * Complete in-battle HUD: dedicated top-center **NEW / UPGRADE / NEW BREED** wild alert banner, breed badges on all 6 Blizzard `PetBattleFrame` unit frames, `PetBattleUnitTooltip` breed companion panel, Shift-draggable 2×3 **Enemy Ability & Cooldown Strip** with speed comparison, auto-showing **Battle Strategy Notes** card, and a 6-pet **Enhanced Battle Switcher**.
+  * Native World Map integration: hooks Blizzard's `MENU_WORLD_MAP_TRACKING` filter dropdown, places a circular Pet Paw button inside `WorldMapFrame:GetCanvasContainer()` (compatible with default World Map and Leatrix Maps), toggles a collapsible, content-fitting, draggable in-map Zone Wild Pets overlay (with zone pet battle level and click-to-isolate pins & waypoints), renders **244 maps / 402 wild species / 11,779 clustered spawn pins** + **266 weather/location notes** + **57 official DB2 Pet Tamer & Stable pins** at Blizzard's native `PIN_FRAME_LEVEL_PET_TAMER` layer, and auto-records new wild sightings on battle, mouseover, and target (`UPDATE_MOUSEOVER_UNIT` / `PLAYER_TARGET_CHANGED`) with Blizzard and optional TomTom waypoints.
 
 ## Installation
 
@@ -41,6 +43,7 @@
 * `/cdeck dock` — Toggle Pet Journal integration
 * `/cdeck minimap` — Toggle the minimap launcher button
 * `/cdeck step` — Run the next battle script step (during an active pet battle)
+* `/cdeck breeds` — Cycle breed display format (`letters`, `numbers`, `both`)
 
 Keybindings (in **Options -> Keybindings -> AddOns -> CritterDeck**):
 * **Toggle CritterDeck Window**
@@ -131,8 +134,8 @@ When CritterDeck is ready to move out of this collection into its own standalone
 
 Create a dedicated repository (for example, `wandering-wampa/CritterDeck`) containing:
 * The contents of `addons/CritterDeck/` at the repository root (so `CritterDeck.toc` sits at the root, or configure `.pkgmeta` `move-folders` if kept in a subfolder).
-* `tools/build_breed_data.py` and `tools/test_critter_deck.py`.
-* A clean open-source `LICENSE` file (such as **MIT**, since 100% of CritterDeck is original clean-room code).
+* `tools/build_breed_data.py`, `tools/build_poi_data.py`, `tools/build_spawn_data.py`, and `tools/test_critter_deck.py`.
+* An open-source `LICENSE` file (**GPL-3.0** when shipping `WildSpawnData.lua` built with TrinityCore TDB `--tdb` spawns, or **MIT** if regenerating `WildSpawnData.lua` from Blizzard DB2 + AllTheThings only).
 * A `.pkgmeta` file telling the CurseForge packager which development files (`tools/`, `.github/`, `README.md`) to exclude from the release ZIP.
 
 Example `.pkgmeta`:
