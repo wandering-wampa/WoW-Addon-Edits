@@ -6,7 +6,8 @@ local Drawer = {
 ns.NotesScriptDrawer = Drawer
 
 function Drawer:Create(parent)
-    local inset = ns.Style.CreateInset(parent, nil, true)
+    local inset = ns.Style.CreateInset(parent, nil, false)
+    if inset.Bg then inset.Bg:SetVertexColor(0.60, 0.60, 0.60, 1) end
     self.frame = inset
 
     -- Top bar: Notes / Script tabs + Save + Beautify + syntax status

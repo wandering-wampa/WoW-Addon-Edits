@@ -5,7 +5,8 @@ local PetCard = {
 ns.PetCard = PetCard
 
 function PetCard:Create(parent)
-    local inset = ns.Style.CreateInset(parent, nil, true)
+    local inset = ns.Style.CreateInset(parent, nil, false)
+    if inset.Bg then inset.Bg:SetVertexColor(0.92, 0.92, 0.92, 1) end
     local scroll, child = ns.Style.CreateSlimScroll(inset, "CritterDeckPetCardScroll")
     self.frame = inset
     self.scroll = scroll

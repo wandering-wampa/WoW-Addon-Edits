@@ -19,6 +19,15 @@ function Shell:BuildWorkspace(parent)
     bg:SetColorTexture(0.06, 0.06, 0.06, 1)
     ws.opaqueBase = bg
 
+    -- Native CollectionsJournal rock backdrop so gutters match Blizzard's frame chrome
+    local rock = ws:CreateTexture(nil, "BACKGROUND", nil, -6)
+    rock:SetAllPoints()
+    if rock.SetTexture then rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", true, true) end
+    if rock.SetHorizTile then rock:SetHorizTile(true) end
+    if rock.SetVertTile then rock:SetVertTile(true) end
+    rock:SetVertexColor(0.82, 0.82, 0.82, 1)
+    ws.rockBg = rock
+
     -- Left column (268 px): native mode tabs + active left panel
     local leftCol = CreateFrame("Frame", nil, ws)
     leftCol:SetWidth(268)

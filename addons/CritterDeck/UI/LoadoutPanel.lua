@@ -138,7 +138,7 @@ ns:RegisterWoWEvent("GLOBAL_MOUSE_DOWN", function()
 end)
 
 local function CreateSlotCard(parent, slotIndex)
-    local card = ns.Style.CreateInset(parent, nil, true)
+    local card = ns.Style.CreateInset(parent, "PetJournal-BattleSlot-Active", false)
     card:SetHeight(72)
     card.slot = slotIndex
 
@@ -153,14 +153,14 @@ local function CreateSlotCard(parent, slotIndex)
     icon:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
     card.icon = icon
 
-    -- Subtle native pet-family embossing watermark behind the loadout card
-    local typeEmboss = card:CreateTexture(nil, "BACKGROUND", nil, -4)
-    typeEmboss:SetSize(82, 42)
-    typeEmboss:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -114, 3)
+    -- Native pet-family embossing watermark matching Blizzard's Battle Pet Slots
+    local typeEmboss = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    typeEmboss:SetSize(74, 38)
+    typeEmboss:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 4, 2)
     if typeEmboss.SetTexCoord then
         typeEmboss:SetTexCoord(0.00781250, 0.71093750, 0.74609375, 0.91796875)
     end
-    typeEmboss:SetAlpha(0.28)
+    typeEmboss:SetAlpha(0.38)
     card.typeEmboss = typeEmboss
 
     local qualityBorder = card:CreateTexture(nil, "OVERLAY")
