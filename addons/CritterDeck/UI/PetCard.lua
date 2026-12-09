@@ -1,0 +1,179 @@
+local _, ns = ...
+local PetCard = {
+    currentPet = nil,
+}
+ns.PetCard = PetCard
+
+function PetCard:Create(parent)
+    local inset = ns.Style.CreateInset(parent, nil, true)
+    local scroll, child = ns.Style.CreateSlimScroll(inset, "CritterDeckPetCardScroll")
+    self.frame = inset
+    self.scroll = scroll
+    self.content = child
+
+    -- Header: icon + name + breed + family + level
+    local icon = child:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(38, 38)
+    icon:SetPoint("TOPLEFT", child, "TOPLEFT", 2, -2)
+    self.icon = icon
+
+    local iconBorder = child:CreateTexture(nil, "OVERLAY")
+    iconBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+    iconBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+    if iconBorder.SetAtlas then iconBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+    self.iconBorder = iconBorder
+
+    local nameText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
+    nameText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    nameText:SetJustifyH("LEFT")
+    self.nameText = nameText
+
+    local metaText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    metaText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -3)
+    metaText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    metaText:SetJustifyH("LEFT")
+    self.metaText = metaText
+
+    local statsText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    statsText:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -8)
+    statsText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    statsText:SetJustifyH("LEFT")
+    self.statsText = statsText
+
+    local abilitiesHeader = child:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    abilitiesHeader:SetPoint("TOPLEFT", statsText, "BOTTOMLEFT", 0, -8)
+    abilitiesHeader:SetText("Abilities")
+    self.abilitiesHeader = abilitiesHeader
+
+    self.abilityButtons = {}
+    for i = 1, 6 do
+        local col = (i - 1) % 3
+        local row = math.floor((i - 1) / 3)
+        local ab = CreateFrame("Button", nil, child)
+        ab:SetSize(116, 20)
+        ab:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", col * 120, -4 - row * 22)
+
+        local aIcon = ab:CreateTexture(nil, "ARTWORK")
+        aIcon:SetSize(16, 16)
+        aIcon:SetPoint("LEFT", 0, 0)
+        ab.icon = aIcon
+
+        local aName = ab:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        aName:SetPoint("LEFT", aIcon, "RIGHT", 4, 0)
+        aName:SetPoint("RIGHT", ab, "RIGHT", -2, 0)
+        aName:SetJustifyH("LEFT")
+        ab.label = aName
+
+        ab:SetScript("OnEnter", function(self)
+            if self.abilityID and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.abilityName or ("Ability " .. self.abilityID))
+                if self.abilityDesc then GameTooltip:AddLine(self.abilityDesc, 1, 1, 1, true) end
+                GameTooltip:Show()
+            end
+        end)
+        ab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        self.abilityButtons[i] = ab
+    end
+
+    local sourceText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    sourceText:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", 0, -54)
+    sourceText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    sourceText:SetJustifyH("LEFT")
+    sourceText:SetWordWrap(true)
+    self.sourceText = sourceText
+
+    local teamsText = child:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    teamsText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -8)
+    teamsText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    teamsText:SetJustifyH("LEFT")
+    teamsText:SetWordWrap(true)
+    self.teamsText = teamsText
+
+    self:SetPet(nil)
+    return inset
+end
+
+function PetCard:SetPet(pet)
+    self.currentPet = pet
+    if not self.frame then return end
+
+    local width = math.max(240, (self.scroll:GetWidth() or 360) - 8)
+    self.content:SetWidth(width)
+
+    if not pet then
+        self.icon:SetTexture("Interface\\Icons\\INV_Pet_BattlePetTraining")
+        self.nameText:SetText("|cffffd200Select a pet to inspect|r")
+        self.metaText:SetText("Click any pet in the Pet List, Loadout, or Zone Tracker.")
+        self.statsText:SetText("")
+        self.sourceText:SetText("")
+        self.teamsText:SetText("")
+        for i = 1, 6 do self.abilityButtons[i]:Hide() end
+        self.content:SetHeight(120)
+        return
+    end
+
+    local spInfo = pet.speciesID and ns.PetCache:GetSpeciesInfo(pet.speciesID) or nil
+    local petTypeInfo = ns.PET_TYPES[pet.petType or (spInfo and spInfo.petType) or 1]
+    local rarityInfo = ns.RARITY_COLORS[pet.rarity or 2] or ns.RARITY_COLORS[2]
+
+    self.icon:SetTexture(pet.icon or (spInfo and spInfo.icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    self.nameText:SetText(ns.ColorText(pet.name or (spInfo and spInfo.name) or "Unknown Pet", rarityInfo.hex))
+
+    local breedStr = pet.breedCode and pet.breedCode ~= "" and ("  |cffffd200Breed " .. pet.breedCode .. "|r") or ""
+    local typeName = petTypeInfo and petTypeInfo.name or "Unknown"
+    if pet.isOwned then
+        self.metaText:SetText(string.format("Level %d %s (%s)%s", pet.level or 1, typeName, rarityInfo.name, breedStr))
+        local line = string.format("Health: |cffffffff%d|r   Power: |cffffffff%d|r   Speed: |cffffffff%d|r",
+            pet.maxHealth or 0, pet.power or 0, pet.speed or 0)
+        if pet.breedID and (pet.level or 1) < 25 then
+            local h25, p25, s25 = ns.Breed:PredictStats(pet.speciesID, pet.breedID, 25, 4)
+            if h25 then
+                line = line .. string.format("\n|cffaaaaaaL25 Rare Projection: %d H / %d P / %d S|r", h25, p25, s25)
+            end
+        end
+        self.statsText:SetText(line)
+    else
+        self.metaText:SetText(typeName .. "  |cff999999(Not Collected)|r")
+        self.statsText:SetText("Collect this pet to view individual stats and breed.")
+    end
+
+    local abilities = pet.speciesID and ns.PetCache:GetSpeciesAbilities(pet.speciesID) or {}
+    for i = 1, 6 do
+        local btn = self.abilityButtons[i]
+        local abID = abilities[i]
+        if abID and C_PetJournal and C_PetJournal.GetPetAbilityInfo then
+            local aName, aIcon = C_PetJournal.GetPetAbilityInfo(abID)
+            btn.abilityID = abID
+            btn.abilityName = aName or ("Ability #" .. abID)
+            btn.icon:SetTexture(aIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            btn.label:SetText(btn.abilityName)
+            btn:Show()
+        elseif abID then
+            btn.abilityID = abID
+            btn.abilityName = "Ability #" .. abID
+            btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+            btn.label:SetText(btn.abilityName)
+            btn:Show()
+        else
+            btn:Hide()
+        end
+    end
+
+    local src = pet.sourceText or (spInfo and spInfo.sourceText) or ""
+    src = src:gsub("|n", "\n")
+    self.sourceText:SetText(src ~= "" and ("|cffffd200Source:|r " .. src) or "")
+
+    local usingTeams = pet.speciesID and ns.Database:GetTeamsUsingSpecies(pet.speciesID) or {}
+    if #usingTeams > 0 then
+        local names = {}
+        for _, t in ipairs(usingTeams) do names[#names + 1] = t.name end
+        self.teamsText:SetText("Used in teams: |cffffffff" .. table.concat(names, ", ") .. "|r")
+    else
+        self.teamsText:SetText("|cff888888Not used in any saved teams.|r")
+    end
+
+    local h = 150 + (self.sourceText:GetStringHeight() or 20) + (self.teamsText:GetStringHeight() or 16)
+    self.content:SetHeight(math.max(170, h))
+end

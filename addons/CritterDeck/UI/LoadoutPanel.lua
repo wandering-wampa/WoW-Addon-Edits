@@ -1,0 +1,238 @@
+local _, ns = ...
+local LoadoutPanel = {
+    cards = {},
+}
+ns.LoadoutPanel = LoadoutPanel
+
+local function CreateSlotCard(parent, slotIndex)
+    local card = ns.Style.CreateInset(parent, nil, true)
+    card:SetHeight(72)
+    card.slot = slotIndex
+
+    local clickOverlay = CreateFrame("Button", nil, card)
+    clickOverlay:SetPoint("TOPLEFT", 2, -2)
+    clickOverlay:SetPoint("BOTTOMRIGHT", -110, 2)
+    clickOverlay:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    card.clickOverlay = clickOverlay
+
+    local icon = card:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(36, 36)
+    icon:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
+    card.icon = icon
+
+    local border = card:CreateTexture(nil, "OVERLAY")
+    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+    if border.SetAtlas then border:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+    card.border = border
+
+    local deadTex = card:CreateTexture(nil, "OVERLAY")
+    deadTex:SetSize(36, 36)
+    deadTex:SetPoint("CENTER", icon, "CENTER")
+    deadTex:SetTexture("Interface\\PetBattles\\DeadPetIcon")
+    deadTex:Hide()
+    card.deadTex = deadTex
+
+    local lvlBg = card:CreateTexture(nil, "OVERLAY")
+    lvlBg:SetSize(18, 18)
+    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -4)
+    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", false) end
+    card.lvlBg = lvlBg
+
+    local lvlText = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lvlText:SetPoint("CENTER", lvlBg, "CENTER", 0, 0)
+    card.lvlText = lvlText
+
+    local nameText = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -1)
+    nameText:SetPoint("RIGHT", card, "RIGHT", -108, 0)
+    nameText:SetJustifyH("LEFT")
+    card.nameText = nameText
+
+    local subText = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    subText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
+    subText:SetPoint("RIGHT", card, "RIGHT", -108, 0)
+    subText:SetJustifyH("LEFT")
+    card.subText = subText
+
+    local hpBar = ns.Style.CreateStatusBar(card, 134, 10, 0.14, 0.72, 0.24)
+    hpBar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 54, 16)
+    card.hpBar = hpBar
+
+    local xpBar = ns.Style.CreateStatusBar(card, 134, 8, 0.18, 0.45, 0.85)
+    xpBar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 54, 6)
+    card.xpBar = xpBar
+
+    -- 3 clickable ability buttons (right side of loadout card)
+    card.abilityBtns = {}
+    for tier = 1, 3 do
+        local ab = CreateFrame("Button", nil, card)
+        ab:SetSize(28, 28)
+        ab:SetPoint("RIGHT", card, "RIGHT", -8 - (3 - tier) * 32, 0)
+        ab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+
+        local aIcon = ab:CreateTexture(nil, "ARTWORK")
+        aIcon:SetAllPoints()
+        ab.icon = aIcon
+
+        local aBorder = ab:CreateTexture(nil, "OVERLAY")
+        aBorder:SetPoint("TOPLEFT", -1, 1)
+        aBorder:SetPoint("BOTTOMRIGHT", 1, -1)
+        if aBorder.SetAtlas then aBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+
+        local badge = ab:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        badge:SetPoint("BOTTOMRIGHT", -1, 1)
+        ab.badge = badge
+
+        ab:SetScript("OnClick", function(self)
+            if not self.speciesID or (type(InCombatLockdown) == "function" and InCombatLockdown()) then return end
+            local list = ns.PetCache:GetSpeciesAbilities(self.speciesID)
+            local altIdx = (self.choice == 1) and (tier + 3) or tier
+            local newID = list[altIdx]
+            if newID and C_PetJournal and C_PetJournal.SetAbility then
+                C_PetJournal.SetAbility(slotIndex, tier, newID)
+                LoadoutPanel:Refresh()
+            end
+        end)
+        ab:SetScript("OnEnter", function(self)
+            if self.abilityID and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.abilityName or ("Ability #" .. self.abilityID))
+                GameTooltip:AddLine("Click to toggle between tier 1 and tier 2 ability.", 0.7, 0.9, 1.0)
+                GameTooltip:Show()
+            end
+        end)
+        ab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+        card.abilityBtns[tier] = ab
+    end
+
+    clickOverlay:SetScript("OnClick", function(_, button)
+        if button == "LeftButton" and card.pet and ns.Shell then
+            ns.Shell:ShowPetCard(card.pet)
+        elseif button == "RightButton" and card.pet and MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(card, function(_, root)
+                root:CreateTitle(card.pet.name or ("Slot " .. slotIndex))
+                root:CreateButton("Inspect Pet Card", function()
+                    if ns.Shell then ns.Shell:ShowPetCard(card.pet) end
+                end)
+                if card.pet.petID and C_PetJournal and C_PetJournal.SummonPetByGUID then
+                    root:CreateButton("Summon Pet", function()
+                        C_PetJournal.SummonPetByGUID(card.pet.petID)
+                    end)
+                end
+                if card.pet.petID and (card.pet.level or 25) < 25 then
+                    root:CreateButton("Add to Leveling Queue", function()
+                        ns.Queue:Add(card.pet.petID)
+                    end)
+                end
+            end)
+        end
+    end)
+
+    return card
+end
+
+function LoadoutPanel:Create(parent)
+    local container = CreateFrame("Frame", nil, parent)
+    container:SetHeight(224)
+    self.frame = container
+    self.cards = {}
+
+    for slot = 1, 3 do
+        local card = CreateSlotCard(container, slot)
+        card:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -(slot - 1) * 76)
+        card:SetPoint("TOPRIGHT", container, "TOPRIGHT", 0, -(slot - 1) * 76)
+        self.cards[slot] = card
+    end
+
+    self:Refresh()
+    return container
+end
+
+function LoadoutPanel:Refresh()
+    if not self.frame then return end
+    local slots = ns.TeamManager and ns.TeamManager:GetCurrentLoadout() or {}
+    local activeTeam = ns.TeamManager and ns.TeamManager:GetActiveTeam() or nil
+
+    for i = 1, 3 do
+        local card = self.cards[i]
+        local info = slots[i]
+        local pet = info and info.pet or nil
+        card.pet = pet
+        local teamSlot = activeTeam and activeTeam.pets and activeTeam.pets[i] or nil
+        local tagSuffix = ""
+        if teamSlot and teamSlot.slotType == "leveling" then
+            tagSuffix = "  |cff44ddff[Leveling]|r"
+        elseif teamSlot and teamSlot.slotType == "random" then
+            tagSuffix = "  |cffcc88ff[Random]|r"
+        end
+
+        if pet then
+            local rarityInfo = ns.RARITY_COLORS[pet.rarity or 2] or ns.RARITY_COLORS[2]
+            local typeInfo = ns.PET_TYPES[pet.petType or 1]
+            card.icon:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            card.lvlText:SetText(tostring(pet.level or 1))
+            card.lvlBg:Show()
+            card.deadTex:SetShown((pet.health or 0) <= 0)
+            card.nameText:SetText(ns.ColorText(pet.name, rarityInfo.hex))
+
+            local breedStr = pet.breedCode and pet.breedCode ~= "" and (" |cffffd200" .. pet.breedCode .. "|r") or ""
+            card.subText:SetText((typeInfo and typeInfo.name or "") .. breedStr .. tagSuffix)
+
+            local maxHP = math.max(1, pet.maxHealth or 1)
+            local hp = pet.health or 0
+            card.hpBar:SetMinMaxValues(0, maxHP)
+            card.hpBar:SetValue(hp)
+            card.hpBar.text:SetText(hp .. " / " .. maxHP)
+            card.hpBar:Show()
+
+            if (pet.level or 25) < 25 then
+                local curXP, maxXP = 0, 1
+                if pet.petID and C_PetJournal and C_PetJournal.GetPetInfoByPetID then
+                    local _, _, _, xpVal, maxXpVal = C_PetJournal.GetPetInfoByPetID(pet.petID)
+                    curXP = tonumber(xpVal) or 0
+                    maxXP = math.max(1, tonumber(maxXpVal) or 1)
+                end
+                card.xpBar:SetMinMaxValues(0, maxXP)
+                card.xpBar:SetValue(curXP)
+                card.xpBar.text:SetText(string.format("Lvl %d (%d/%d XP)", pet.level or 1, curXP, maxXP))
+                card.xpBar:Show()
+            else
+                card.xpBar:Hide()
+            end
+
+            for tier = 1, 3 do
+                local ab = card.abilityBtns[tier]
+                local abID = info.abilityIDs and info.abilityIDs[tier] or 0
+                ab.speciesID = pet.speciesID
+                ab.abilityID = abID
+                ab.choice = info.abilities and info.abilities[tier] or 1
+                if abID and abID > 0 and C_PetJournal and C_PetJournal.GetPetAbilityInfo then
+                    local aName, aIcon = C_PetJournal.GetPetAbilityInfo(abID)
+                    ab.abilityName = aName
+                    ab.icon:SetTexture(aIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
+                else
+                    ab.abilityName = "Ability #" .. tier
+                    ab.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+                end
+                ab.badge:SetText(ab.choice > 0 and tostring(ab.choice) or "")
+                ab:Show()
+            end
+        else
+            card.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+            card.lvlText:SetText("")
+            card.lvlBg:Hide()
+            card.deadTex:Hide()
+            card.nameText:SetText("|cff888888Empty Loadout Slot " .. i .. "|r")
+            card.subText:SetText("Select a pet or load a saved team." .. tagSuffix)
+            card.hpBar:Hide()
+            card.xpBar:Hide()
+            for tier = 1, 3 do card.abilityBtns[tier]:Hide() end
+        end
+    end
+end
+
+ns:On("LOADOUT_UPDATED", function() LoadoutPanel:Refresh() end)
+ns:On("PET_CACHE_UPDATED", function() LoadoutPanel:Refresh() end)
+ns:On("ACTIVE_TEAM_CHANGED", function() LoadoutPanel:Refresh() end)

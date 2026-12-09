@@ -1,0 +1,38 @@
+## Interface: 120105, 120107
+## Title: CritterDeck
+## IconTexture: Interface\Icons\INV_Pet_BattlePetTraining
+## Notes: Standalone Retail battle-pet team manager, Xu-Fu import & script runner, built-in Breed IDs, and zone pet tracker.
+## Author: wandering-wampa
+## Version: 1.0.0
+## SavedVariables: CritterDeckDB
+## SavedVariablesPerCharacter: CritterDeckCharDB
+## OptionalDeps: TomTom
+
+Data\BreedData.lua
+Core\Init.lua
+Core\Database.lua
+Core\Breed.lua
+Core\PetCache.lua
+Core\Codec.lua
+Core\Queue.lua
+Core\TeamManager.lua
+Core\Targets.lua
+Core\ZoneTracker.lua
+Engine\ScriptParser.lua
+Engine\ScriptEngine.lua
+UI\Style.lua
+UI\Toolbar.lua
+UI\PetCard.lua
+UI\NotesScriptDrawer.lua
+UI\LoadoutPanel.lua
+UI\PetListPanel.lua
+UI\TeamsPanel.lua
+UI\QueuePanel.lua
+UI\TargetsPanel.lua
+UI\ImportExportDialog.lua
+UI\Shell.lua
+UI\JournalDock.lua
+UI\BattleHUD.lua
+UI\ZoneTrackerFrame.lua
+UI\WorldMapPins.lua
+UI\Minimap.lua

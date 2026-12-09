@@ -1,0 +1,11 @@
+<Bindings>
+    <Binding name="CRITTERDECK_TOGGLE" category="ADDONS" header="CRITTERDECK">
+        CritterDeck_ToggleWindow();
+    </Binding>
+    <Binding name="CRITTERDECK_RUN_SCRIPT" category="ADDONS" header="CRITTERDECK">
+        CritterDeck_RunScriptStep();
+    </Binding>
+    <Binding name="CRITTERDECK_TOGGLE_TRACKER" category="ADDONS" header="CRITTERDECK">
+        CritterDeck_ToggleZoneTracker();
+    </Binding>
+</Bindings>
