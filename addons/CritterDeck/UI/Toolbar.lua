@@ -52,15 +52,31 @@ local function CreateSecureUtilityButton(parent, iconTexture, tooltipTitle, tool
     return btn
 end
 
+local function ResolveSpellIcon(spellID, fallback)
+    if C_Spell and C_Spell.GetSpellTexture then
+        local tex = C_Spell.GetSpellTexture(spellID)
+        if tex then return tex end
+    end
+    return fallback
+end
+
+local function ResolveItemIcon(itemID, fallback)
+    if C_Item and C_Item.GetItemIconByID then
+        local tex = C_Item.GetItemIconByID(itemID)
+        if tex then return tex end
+    end
+    return fallback
+end
+
 function Toolbar:Create(parent)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetHeight(30)
     self.frame = bar
 
-    -- Isolated secure utility buttons on the left
+    -- Isolated secure utility buttons on the left (using live Blizzard spell/item icon IDs)
     local revive = CreateSecureUtilityButton(
         bar,
-        "Interface\\Icons\\Spell_Misc_PetHeal",
+        ResolveSpellIcon(SPELL_REVIVE_PETS, 644389),
         "Revive Battle Pets",
         "Heals and revives all battle pets (8 min cooldown).",
         "spell", "spell", SPELL_REVIVE_PETS
@@ -70,7 +86,7 @@ function Toolbar:Create(parent)
 
     local bandage = CreateSecureUtilityButton(
         bar,
-        "Interface\\Icons\\INV_Misc_Bandage_05",
+        ResolveItemIcon(ITEM_PET_BANDAGE, 643856),
         "Battle Pet Bandage",
         "Instantly heals and revives all battle pets.",
         "item", "item", "item:" .. ITEM_PET_BANDAGE
@@ -80,7 +96,7 @@ function Toolbar:Create(parent)
 
     local hat = CreateSecureUtilityButton(
         bar,
-        "Interface\\Icons\\INV_Helmet_Cloth_C_01",
+        ResolveItemIcon(ITEM_SAFARI_HAT, 133136),
         "Safari Hat",
         "Increases pet battle experience gained by 10%.",
         "toy", "toy", ITEM_SAFARI_HAT
@@ -90,7 +106,7 @@ function Toolbar:Create(parent)
 
     local treat = CreateSecureUtilityButton(
         bar,
-        "Interface\\Icons\\INV_Misc_Food_148_CupCake",
+        ResolveItemIcon(ITEM_PET_TREAT, 645218),
         "Magical Pet Biscuit / Treat",
         "Use pet treat from your bags.",
         "item", "item", "item:" .. ITEM_PET_TREAT
@@ -147,6 +163,10 @@ end
 
 function Toolbar:Refresh()
     if not self.frame then return end
+    self.frame.reviveBtn.icon:SetTexture(ResolveSpellIcon(SPELL_REVIVE_PETS, 644389))
+    self.frame.bandageBtn.icon:SetTexture(ResolveItemIcon(ITEM_PET_BANDAGE, 643856))
+    self.frame.hatBtn.icon:SetTexture(ResolveItemIcon(ITEM_SAFARI_HAT, 133136))
+    self.frame.treatBtn.icon:SetTexture(ResolveItemIcon(ITEM_PET_TREAT, 645218))
     if C_Item and C_Item.GetItemCount then
         local bCount = C_Item.GetItemCount(ITEM_PET_BANDAGE) or 0
         self.frame.bandageBtn.count:SetText(bCount > 0 and tostring(bCount) or "")
@@ -160,3 +180,4 @@ function Toolbar:Refresh()
 end
 
 ns:RegisterWoWEvent("BAG_UPDATE_DELAYED", function() Toolbar:Refresh() end)
+ns:RegisterWoWEvent("GET_ITEM_INFO_RECEIVED", function() Toolbar:Refresh() end)

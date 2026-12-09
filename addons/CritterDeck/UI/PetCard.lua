@@ -107,12 +107,14 @@ function PetCard:SetPet(pet)
         self.nameText:SetText("|cffffd200Select a pet to inspect|r")
         self.metaText:SetText("Click any pet in the Pet List, Loadout, or Zone Tracker.")
         self.statsText:SetText("")
+        self.abilitiesHeader:Hide()
         self.sourceText:SetText("")
         self.teamsText:SetText("")
         for i = 1, 6 do self.abilityButtons[i]:Hide() end
         self.content:SetHeight(120)
         return
     end
+    self.abilitiesHeader:Show()
 
     local spInfo = pet.speciesID and ns.PetCache:GetSpeciesInfo(pet.speciesID) or nil
     local petTypeInfo = ns.PET_TYPES[pet.petType or (spInfo and spInfo.petType) or 1]

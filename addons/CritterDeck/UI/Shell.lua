@@ -231,6 +231,9 @@ end
 
 function Shell:RefreshAll()
     ns.LoadoutPanel:Refresh()
+    if ns.PetCard and not ns.PetCard.currentPet and ns.LoadoutPanel.cards[1] and ns.LoadoutPanel.cards[1].pet then
+        ns.PetCard:SetPet(ns.LoadoutPanel.cards[1].pet)
+    end
     if self.activeLeftTab == "pets" then
         ns.PetListPanel:Refresh()
     elseif self.activeLeftTab == "teams" then

@@ -44,23 +44,23 @@ local function CreateSlotCard(parent, slotIndex)
     card.lvlText = lvlText
 
     local nameText = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -1)
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 2)
     nameText:SetPoint("RIGHT", card, "RIGHT", -108, 0)
     nameText:SetJustifyH("LEFT")
     card.nameText = nameText
 
     local subText = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    subText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
+    subText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -1)
     subText:SetPoint("RIGHT", card, "RIGHT", -108, 0)
     subText:SetJustifyH("LEFT")
     card.subText = subText
 
-    local hpBar = ns.Style.CreateStatusBar(card, 134, 10, 0.14, 0.72, 0.24)
-    hpBar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 54, 16)
+    local hpBar = ns.Style.CreatePetHealthBar(card, 134)
+    hpBar:SetPoint("TOPLEFT", subText, "BOTTOMLEFT", 0, -2)
     card.hpBar = hpBar
 
-    local xpBar = ns.Style.CreateStatusBar(card, 134, 8, 0.18, 0.45, 0.85)
-    xpBar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 54, 6)
+    local xpBar = ns.Style.CreatePetExpBar(card, 134)
+    xpBar:SetPoint("TOPLEFT", hpBar, "BOTTOMLEFT", 0, -2)
     card.xpBar = xpBar
 
     -- 3 clickable ability buttons (right side of loadout card)
@@ -80,8 +80,14 @@ local function CreateSlotCard(parent, slotIndex)
         aBorder:SetPoint("BOTTOMRIGHT", 1, -1)
         if aBorder.SetAtlas then aBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
 
-        local badge = ab:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-        badge:SetPoint("BOTTOMRIGHT", -1, 1)
+        local badgeBg = ab:CreateTexture(nil, "OVERLAY", nil, 1)
+        badgeBg:SetSize(12, 12)
+        badgeBg:SetPoint("BOTTOMRIGHT", 0, 0)
+        badgeBg:SetColorTexture(0.04, 0.04, 0.05, 0.85)
+        ab.badgeBg = badgeBg
+
+        local badge = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        badge:SetPoint("CENTER", badgeBg, "CENTER", 0, 0)
         ab.badge = badge
 
         ab:SetScript("OnClick", function(self)
@@ -196,7 +202,7 @@ function LoadoutPanel:Refresh()
                 end
                 card.xpBar:SetMinMaxValues(0, maxXP)
                 card.xpBar:SetValue(curXP)
-                card.xpBar.text:SetText(string.format("Lvl %d (%d/%d XP)", pet.level or 1, curXP, maxXP))
+                card.xpBar.text:SetText(string.format("%d/%d XP", curXP, maxXP))
                 card.xpBar:Show()
             else
                 card.xpBar:Hide()

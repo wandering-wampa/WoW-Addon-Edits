@@ -12,6 +12,7 @@ local function AcquireRow(parent, idx)
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
     ns.Style.AttachExclusiveHighlights(row)
+    ns.Style.AttachRowSeparator(row)
 
     local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     label:SetPoint("TOPLEFT", 8, -3)

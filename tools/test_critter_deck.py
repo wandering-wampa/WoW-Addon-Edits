@@ -745,6 +745,12 @@ assert(ns.Shell.mode == "standalone" and ns.Shell.standalone:IsShown())
 assert(portraitHiddenFrames[ns.Shell.standalone], "Standalone window must use native portrait-hiding helper")
 assert(not ns.JournalDock.checkbox:GetChecked())
 
+-- Verify native PetJournal health/XP bar atlases, pet list separators, and auto-selected PetCard
+assert(ns.LoadoutPanel.cards[1].hpBar.heart and ns.LoadoutPanel.cards[1].hpBar.bar)
+assert(ns.LoadoutPanel.cards[1].xpBar.bar)
+assert(ns.PetListPanel.rows[1] and ns.PetListPanel.rows[1].separator and ns.PetListPanel.rows[1].lvlBg)
+assert(ns.PetCard.currentPet ~= nil and ns.PetCard.abilitiesHeader:IsShown())
+
 -- TeamsPanel pooled row reuse: collapse/expand shifts rows between category and team cleanly
 ns.Shell:SetLeftTab("teams")
 ns.TeamsPanel:Refresh()

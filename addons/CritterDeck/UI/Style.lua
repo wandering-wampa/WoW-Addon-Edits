@@ -150,24 +150,141 @@ function Style.AttachExclusiveHighlights(row)
     end
 end
 
---- Create a native Blizzard-style StatusBar with readable label.
+--- Add a subtle, faint Retail hairline separator at the bottom of a list row.
+function Style.AttachRowSeparator(row)
+    if row.separator then return row.separator end
+    local sep = row:CreateTexture(nil, "ARTWORK", nil, -2)
+    sep:SetHeight(1)
+    sep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 6, 0)
+    sep:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -6, 0)
+    sep:SetColorTexture(0.62, 0.52, 0.36, 0.22)
+    row.separator = sep
+    return sep
+end
+
+--- Create a native Blizzard Pet Journal health bar matching Blizzard_PetCollection.xml
+--- (14x14 heart icon + value above a slim 7px bar framed by PetJournal-HealthBar-* atlases).
+function Style.CreatePetHealthBar(parent, width)
+    width = width or 136
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(width, 21)
+
+    local heart = holder:CreateTexture(nil, "OVERLAY")
+    heart:SetSize(13, 13)
+    heart:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+    heart:SetTexture("Interface\\PetBattles\\PetBattle-StatIcons")
+    if heart.SetTexCoord then heart:SetTexCoord(0.5, 1.0, 0.5, 1.0) end
+    holder.heart = heart
+
+    local valText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    valText:SetPoint("LEFT", heart, "RIGHT", 4, 0)
+    valText:SetJustifyH("LEFT")
+    holder.text = valText
+
+    local bar = CreateFrame("StatusBar", nil, holder)
+    bar:SetSize(width, 7)
+    bar:SetPoint("TOPLEFT", heart, "BOTTOMLEFT", 0, -1)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(0.12, 0.80, 0.16, 1)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+
+    local left = bar:CreateTexture(nil, "OVERLAY")
+    if left.SetAtlas then left:SetAtlas("PetJournal-HealthBar-Left", true) end
+    left:SetPoint("RIGHT", bar, "LEFT", 9, 0)
+
+    local right = bar:CreateTexture(nil, "OVERLAY")
+    if right.SetAtlas then right:SetAtlas("PetJournal-HealthBar-Right", true) end
+    right:SetPoint("LEFT", bar, "RIGHT", -9, 0)
+
+    local mid = bar:CreateTexture(nil, "OVERLAY")
+    if mid.SetAtlas then mid:SetAtlas("PetJournal-HealthBar-Mid", false) end
+    mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+    mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    if bg.SetAtlas then
+        bg:SetAtlas("PetJournal-HealthBar-Background", false)
+    else
+        bg:SetColorTexture(0.06, 0.06, 0.06, 0.9)
+    end
+    bg:SetPoint("TOPLEFT", left, "TOPLEFT", 2, 0)
+    bg:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -2, 0)
+
+    holder.bar = bar
+    function holder:SetMinMaxValues(lo, hi) self.bar:SetMinMaxValues(lo, hi) end
+    function holder:SetValue(v) self.bar:SetValue(v) end
+    function holder:SetStatusBarColor(r, g, b, a) self.bar:SetStatusBarColor(r, g, b, a) end
+    return holder
+end
+
+--- Create a native Blizzard Pet Journal XP bar matching Blizzard_PetCollection.xml
+--- (slim 7px bar framed by PetJournal-ExpBar-* atlases, with crisp XP readout on the right).
+function Style.CreatePetExpBar(parent, width)
+    width = width or 136
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(width + 78, 12)
+
+    local bar = CreateFrame("StatusBar", nil, holder)
+    bar:SetSize(width, 7)
+    bar:SetPoint("LEFT", holder, "LEFT", 0, 0)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(0.16, 0.52, 0.94, 1)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+
+    local left = bar:CreateTexture(nil, "OVERLAY")
+    if left.SetAtlas then left:SetAtlas("PetJournal-ExpBar-Left", true) end
+    left:SetPoint("RIGHT", bar, "LEFT", 9, 0)
+
+    local right = bar:CreateTexture(nil, "OVERLAY")
+    if right.SetAtlas then right:SetAtlas("PetJournal-ExpBar-Right", true) end
+    right:SetPoint("LEFT", bar, "RIGHT", -9, 0)
+
+    local mid = bar:CreateTexture(nil, "OVERLAY")
+    if mid.SetAtlas then mid:SetAtlas("PetJournal-ExpBar-Mid", false) end
+    mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+    mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    if bg.SetAtlas then
+        bg:SetAtlas("PetJournal-ExpBar-Background", false)
+    else
+        bg:SetColorTexture(0.06, 0.06, 0.06, 0.9)
+    end
+    bg:SetPoint("TOPLEFT", left, "TOPLEFT", 2, 0)
+    bg:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -2, 0)
+
+    local text = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("LEFT", bar, "RIGHT", 6, 0)
+    text:SetJustifyH("LEFT")
+    text:SetTextColor(0.76, 0.84, 0.96)
+    holder.text = text
+    holder.bar = bar
+
+    function holder:SetMinMaxValues(lo, hi) self.bar:SetMinMaxValues(lo, hi) end
+    function holder:SetValue(v) self.bar:SetValue(v) end
+    return holder
+end
+
+--- Create a clean modern Retail StatusBar for progress trackers.
 function Style.CreateStatusBar(parent, width, height, r, g, b)
     local bar = CreateFrame("StatusBar", nil, parent)
     bar:SetSize(width, height)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(r or 0.15, g or 0.72, b or 0.25, 1)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(r or 0.12, g or 0.56, b or 0.88, 1)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(1)
 
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.08, 0.08, 0.08, 0.9)
+    bg:SetColorTexture(0.08, 0.08, 0.09, 0.95)
     bar.bg = bg
 
     local border = bar:CreateTexture(nil, "BORDER")
     border:SetPoint("TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", 1, -1)
-    border:SetColorTexture(0.32, 0.28, 0.20, 0.75)
+    border:SetColorTexture(0.36, 0.31, 0.22, 0.85)
     bar.border = border
 
     local text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

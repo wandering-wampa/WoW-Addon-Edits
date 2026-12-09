@@ -12,6 +12,7 @@ local function AcquireRow(parent, idx)
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
     ns.Style.AttachExclusiveHighlights(row)
+    ns.Style.AttachRowSeparator(row)
 
     local icon = row:CreateTexture(nil, "ARTWORK")
     icon:SetSize(24, 24)

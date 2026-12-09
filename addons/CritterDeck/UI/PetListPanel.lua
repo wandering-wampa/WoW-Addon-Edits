@@ -16,7 +16,7 @@ local PetListPanel = {
 }
 ns.PetListPanel = PetListPanel
 
-local ROW_HEIGHT = 34
+local ROW_HEIGHT = 38
 
 local function SetupFilterDropdown(dropdown)
     -- Style guide contract: WowStyle1FilterDropdownTemplate uses SetText only (never SetDefaultText/OverrideText).
@@ -115,14 +115,27 @@ local function AcquireRow(parent, idx)
     row:SetHeight(ROW_HEIGHT)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     ns.Style.AttachExclusiveHighlights(row)
+    ns.Style.AttachRowSeparator(row)
 
     local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(28, 28)
-    icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+    icon:SetSize(30, 30)
+    icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon = icon
 
+    local iconBorder = row:CreateTexture(nil, "OVERLAY")
+    iconBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+    iconBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+    if iconBorder.SetAtlas then iconBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+    row.iconBorder = iconBorder
+
+    local lvlBg = row:CreateTexture(nil, "OVERLAY", nil, 1)
+    lvlBg:SetSize(16, 16)
+    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 3, -3)
+    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", false) end
+    row.lvlBg = lvlBg
+
     local lvl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lvl:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -1)
+    lvl:SetPoint("CENTER", lvlBg, "CENTER", 0, 0)
     row.lvl = lvl
 
     local name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -239,6 +252,7 @@ function PetListPanel:Refresh()
 
         row.icon:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         row.lvl:SetText(pet.isOwned and tostring(pet.level or 1) or "")
+        if row.lvlBg then row.lvlBg:SetShown(pet.isOwned) end
         if pet.isOwned then
             row.name:SetText(pet.name)
             row.name:SetTextColor(1, 1, 1)
