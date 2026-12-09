@@ -380,3 +380,58 @@ function Style.HideAbilityTooltip(owner)
     end
     if GameTooltip then GameTooltip:Hide() end
 end
+
+--- Show a full native Blizzard pet tooltip on hover (Pet List, Queue, Loadout),
+--- combining Blizzard's SetCompanionPet with CritterDeck's breed & L25 Rare comparison.
+function Style.ShowPetTooltip(owner, pet, footerHint)
+    if not owner or not pet or not GameTooltip then return end
+    if pet.petID and C_PetJournal and C_PetJournal.SetHoveredBattlePet then
+        C_PetJournal.SetHoveredBattlePet(pet.petID)
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if pet.petID and GameTooltip.SetCompanionPet then
+        GameTooltip:SetCompanionPet(pet.petID)
+    else
+        local spInfo = pet.speciesID and ns.PetCache:GetSpeciesInfo(pet.speciesID) or nil
+        local rar = ns.RARITY_COLORS[pet.rarity or 2] or ns.RARITY_COLORS[2]
+        local typeInfo = ns.PET_TYPES[pet.petType or (spInfo and spInfo.petType) or 1]
+        GameTooltip:SetText(pet.name or (spInfo and spInfo.name) or "Battle Pet", rar.r, rar.g, rar.b)
+        if typeInfo then
+            GameTooltip:AddLine(typeInfo.name .. (pet.isOwned and (" — Level " .. tostring(pet.level or 1)) or " — Not Collected"), 1, 1, 1)
+        end
+        local src = pet.sourceText or (spInfo and spInfo.sourceText) or ""
+        if src ~= "" then
+            GameTooltip:AddLine(src:gsub("|n", "\n"), 0.85, 0.85, 0.85, true)
+        end
+    end
+
+    if pet.speciesID and ns.Breed and ns.Breed.AppendToGameTooltip then
+        local curStats = pet.isOwned and {
+            level = pet.level,
+            rarity = pet.rarity,
+            maxHealth = pet.maxHealth,
+            power = pet.power,
+            speed = pet.speed,
+        } or nil
+        ns.Breed:AppendToGameTooltip(GameTooltip, pet.speciesID, curStats)
+    end
+
+    local usingTeams = pet.speciesID and ns.Database and ns.Database:GetTeamsUsingSpecies(pet.speciesID) or {}
+    if #usingTeams > 0 then
+        local names = {}
+        for i = 1, math.min(#usingTeams, 4) do names[#names + 1] = usingTeams[i].name end
+        if #usingTeams > 4 then names[#names + 1] = ("+" .. (#usingTeams - 4) .. " more") end
+        GameTooltip:AddLine("Teams: " .. table.concat(names, ", "), 1, 0.82, 0, true)
+    end
+    if footerHint and footerHint ~= "" then
+        GameTooltip:AddLine(footerHint, 0.65, 0.85, 1.0)
+    end
+    GameTooltip:Show()
+end
+
+function Style.HidePetTooltip()
+    if C_PetJournal and C_PetJournal.ClearHoveredBattlePet then
+        C_PetJournal.ClearHoveredBattlePet()
+    end
+    if GameTooltip then GameTooltip:Hide() end
+end

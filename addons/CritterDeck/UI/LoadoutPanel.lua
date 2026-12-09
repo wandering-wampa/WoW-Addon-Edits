@@ -286,6 +286,13 @@ local function CreateSlotCard(parent, slotIndex)
         card.abilityBtns[tier] = ab
     end
 
+    clickOverlay:SetScript("OnEnter", function(self)
+        if card.pet then
+            ns.Style.ShowPetTooltip(self, card.pet, "Left-click: Pet Card  •  Right-click: Options")
+        end
+    end)
+    clickOverlay:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
+
     clickOverlay:SetScript("OnClick", function(_, button)
         LoadoutPanel:HideFlyout()
         if button == "LeftButton" and card.pet and ns.Shell then

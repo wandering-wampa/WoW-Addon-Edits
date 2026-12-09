@@ -55,6 +55,12 @@ local function AcquireRow(parent, idx)
     row:SetScript("OnClick", function(self)
         if self.pet and ns.Shell then ns.Shell:ShowPetCard(self.pet) end
     end)
+    row:SetScript("OnEnter", function(self)
+        if self.pet then
+            ns.Style.ShowPetTooltip(self, self.pet, "Leveling Queue #" .. tostring(self.queueIndex or ""))
+        end
+    end)
+    row:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
 
     QueuePanel.rows[idx] = row
     return row

@@ -92,6 +92,45 @@ local function AcquireRow(parent, idx)
         end
     end)
 
+    row:SetScript("OnEnter", function(self)
+        if self.kind ~= "team" or not self.teamID or not GameTooltip then return end
+        local team = ns.Database:GetTeam(self.teamID)
+        if not team then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(team.name, 1, 0.82, 0)
+        for s = 1, 3 do
+            local p = team.pets and team.pets[s]
+            if p then
+                if p.slotType == "leveling" then
+                    GameTooltip:AddLine("  Slot " .. s .. ": |cff44ddffLeveling Queue Pet|r", 1, 1, 1)
+                elseif p.slotType == "random" then
+                    GameTooltip:AddLine("  Slot " .. s .. ": |cffcc88ffRandom Pet|r", 1, 1, 1)
+                elseif p.speciesID then
+                    local spInfo = ns.PetCache:GetSpeciesInfo(p.speciesID)
+                    local ab = p.abilities and string.format(" [%d-%d-%d]", p.abilities[1] or 0, p.abilities[2] or 0, p.abilities[3] or 0) or ""
+                    local br = p.breedID and (" |cffffd200" .. (ns.Breed:IDToCode(p.breedID) or "") .. "|r") or ""
+                    GameTooltip:AddLine("  Slot " .. s .. ": " .. (spInfo and spInfo.name or ("Species " .. p.speciesID)) .. br .. "|cffaaaaaa" .. ab .. "|r", 1, 1, 1)
+                else
+                    GameTooltip:AddLine("  Slot " .. s .. ": |cff777777Ignored|r", 1, 1, 1)
+                end
+            end
+        end
+        if team.targets and #team.targets > 0 then
+            local names = ns.GetDB().customTargets or {}
+            local tName = names[team.targets[1]] or ("NPC #" .. tostring(team.targets[1]))
+            GameTooltip:AddLine("Target: " .. tName, 0.85, 0.95, 1)
+        end
+        if team.script and team.script ~= "" then
+            GameTooltip:AddLine("Includes Xu-Fu Battle Script", 0.3, 0.9, 1)
+        end
+        if team.notes and team.notes ~= "" then
+            GameTooltip:AddLine("Includes Strategy Notes", 1, 0.85, 0.4)
+        end
+        GameTooltip:AddLine("Double-click: Load  •  Right-click: Edit / Notes / Export", 0.65, 0.85, 1)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
     TeamsPanel.rows[idx] = row
     return row
 end

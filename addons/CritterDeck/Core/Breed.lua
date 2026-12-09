@@ -246,9 +246,9 @@ function Breed:BuildTooltipLines(speciesID, currentStats)
     return lines
 end
 
-local function AppendToGameTooltip(tooltip, speciesID, currentStats)
+function Breed:AppendToGameTooltip(tooltip, speciesID, currentStats)
     if not tooltip or not speciesID then return end
-    local lines = Breed:BuildTooltipLines(speciesID, currentStats)
+    local lines = self:BuildTooltipLines(speciesID, currentStats)
     if #lines == 0 then return end
     tooltip:AddLine(" ")
     for _, entry in ipairs(lines) do
@@ -262,6 +262,10 @@ local function AppendToGameTooltip(tooltip, speciesID, currentStats)
             tooltip:AddLine(entry, 1, 1, 1, true)
         end
     end
+end
+
+local function AppendToGameTooltip(tooltip, speciesID, currentStats)
+    Breed:AppendToGameTooltip(tooltip, speciesID, currentStats)
 end
 
 local companionPanels = {}

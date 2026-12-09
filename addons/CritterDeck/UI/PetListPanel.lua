@@ -199,6 +199,15 @@ local function AcquireRow(parent, idx)
         end
     end)
 
+    row:SetScript("OnEnter", function(self)
+        if self.pet then
+            ns.Style.ShowPetTooltip(self, self.pet, "Left-click: Inspect  •  Right-click: Slot or Queue")
+        end
+    end)
+    row:SetScript("OnLeave", function()
+        ns.Style.HidePetTooltip()
+    end)
+
     PetListPanel.rows[idx] = row
     return row
 end

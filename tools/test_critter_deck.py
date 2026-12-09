@@ -908,6 +908,28 @@ ns.Database:ToggleGroupCollapsed("group:xufu")
 ns.Database:ToggleGroupCollapsed("group:xufu")
 assert(ns.TeamsPanel.rows[1].kind == "category" and ns.TeamsPanel.rows[1].catLeft:IsShown())
 
+-- Verify PetList hover tooltip (native SetCompanionPet + breed/L25 Rare comparison) & Teams hover preview
+local petRow1 = ns.PetListPanel.rows[1]
+GameTooltip.lines = {}
+petRow1.scripts.OnEnter(petRow1)
+assert(GameTooltip:IsShown() and GameTooltip:GetOwner() == petRow1)
+local petTipText = table.concat(GameTooltip.lines or {}, "\n")
+assert(petTipText:find("L25 Rare Breeds", 1, true), "PetList hover tooltip must include L25 Rare breed comparison")
+petRow1.scripts.OnLeave(petRow1)
+assert(not GameTooltip:IsShown())
+
+-- Verify TeamsPanel hover preview
+ns.Shell:SetLeftTab("teams")
+local teamRowHover
+for _, r in ipairs(ns.TeamsPanel.rows) do
+    if r:IsShown() and r.kind == "team" then teamRowHover = r; break end
+end
+assert(teamRowHover)
+GameTooltip.lines = {}
+teamRowHover.scripts.OnEnter(teamRowHover)
+assert(GameTooltip:IsShown() and table.concat(GameTooltip.lines or {}, "\n"):find("Slot 1:", 1, true))
+teamRowHover.scripts.OnLeave(teamRowHover)
+
 -- Verify dedicated floating Notes & Script window (decoupled from PetCard!), TeamEditorDialog, and Expansion Trainer directory
 assert(ns.Shell.cardTab == nil and ns.Shell.notesTab == nil, "PetCard must not share a sub-tab bar with Team Notes")
 assert(ns.Shell.activeNotesBtn and ns.Shell.activeScriptBtn and ns.Shell.activeEditBtn)
