@@ -231,6 +231,7 @@ end
 function baseMethods:SetOwner(o) self.owner = o end
 function baseMethods:GetOwner() return self.owner end
 function baseMethods:AddLine(line) self.lines = self.lines or {}; self.lines[#self.lines + 1] = line end
+function baseMethods:AddDoubleLine(l, r) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(l) .. " | " .. tostring(r) end
 for _, noop in ipairs({
     "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouse",
     "EnableMouseWheel", "RegisterForDrag", "RegisterForClicks", "StartMoving", "StopMovingOrSizing",
@@ -283,8 +284,19 @@ UIParent = makeObj(); UIParent:SetSize(1920, 1080)
 Minimap = makeObj(); Minimap:SetSize(200, 200)
 GameTooltip = makeObj()
 
+Enum = { TooltipDataType = { Item = 0, Unit = 2 } }
+tooltipPostCalls = {}
+TooltipDataProcessor = {
+    AddTooltipPostCall = function(kind, fn) tooltipPostCalls[kind] = fn end
+}
+
 function BattlePetTooltipTemplate_SetBattlePet(tooltip, data)
     tooltip.height = 140
+    tooltip.addedLines = {}
+end
+function BattlePetTooltipTemplate_AddTextLine(tooltip, text)
+    tooltip.addedLines = tooltip.addedLines or {}
+    tooltip.addedLines[#tooltip.addedLines + 1] = text
 end
 
 -- Mock Pet collection & species database
@@ -370,6 +382,12 @@ C_PetJournal = {
         local sp = speciesDB[spID]
         if not sp then return nil end
         return sp.name, sp.icon, sp.petType, 0, sp.sourceText, "", sp.isWild, sp.canBattle, true, false, true, 0
+    end,
+    GetPetInfoByItemID = function(itemID)
+        if itemID == 8485 then
+            return "Bronze Whelpling", 1001, 2, 0, "", "", false, true, true, false, true, 0, 1563
+        end
+        return nil
     end,
     GetPetAbilityList = function(spID)
         local sp = speciesDB[spID]
@@ -559,8 +577,19 @@ BattlePetTooltipTemplate_SetBattlePet(tip, {
     power     = select(2, ns.Breed:PredictStats(1563, 5, 10, 4)),
     speed     = select(3, ns.Breed:PredictStats(1563, 5, 10, 4)),
 })
-assert(tip.CritterDeckBreed and tip.CritterDeckBreed:GetText():find("S/S", 1, true))
-assert(tip.CritterDeckBreed:GetText():find("L25 Rare", 1, true))
+local cageJoined = table.concat(tip.addedLines or {}, "\n")
+assert(cageJoined:find("S/S", 1, true), "Cage tooltip must show current S/S breed")
+assert(cageJoined:find("[Owned]", 1, true), "Cage tooltip must indicate S/S is already owned")
+assert(cageJoined:find("L25 Rare:", 1, true), "Cage tooltip must show L25 Rare projection")
+assert(cageJoined:find("H/H", 1, true) and cageJoined:find("P/P", 1, true), "Cage tooltip must list other breed stats")
+
+-- Bag / Vendor item tooltip via TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)
+assert(tooltipPostCalls[Enum.TooltipDataType.Item], "Must hook TooltipDataProcessor Item post-call")
+local itemTip = makeObj()
+tooltipPostCalls[Enum.TooltipDataType.Item](itemTip, { id = 8485 })
+local itemJoined = table.concat(itemTip.lines or {}, "\n")
+assert(itemJoined:find("Owned (2/3)", 1, true), "Bag/Vendor tooltip must show owned count & breeds")
+assert(itemJoined:find("B/B", 1, true) and itemJoined:find("S/S", 1, true) and itemJoined:find("P/P", 1, true))
 
 -- 3. Xu-Fu & Rematch v4/v5 Codec verification (including real Squirt + real Maldraxxus Xu-Fu string!)
 local squirtStr = "Deebs, Tyri and Puzzle:2DAB:21151GR:22251FJ:ZL:P:250:0:1:24:1:7:N:Keep leveling pet safe!\\n-----BEGIN PET BATTLE SCRIPT-----\\nuse(Time Bomb:602)\\nuse(Explode:282) [enemy.hp.can_explode]\\nchange(next)\\n-----END PET BATTLE SCRIPT-----"

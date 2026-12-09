@@ -98,6 +98,13 @@ function PetCard:Create(parent)
     teamsText:SetWordWrap(true)
     self.teamsText = teamsText
 
+    local breedsText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    breedsText:SetPoint("TOPLEFT", teamsText, "BOTTOMLEFT", 0, -8)
+    breedsText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
+    breedsText:SetJustifyH("LEFT")
+    breedsText:SetWordWrap(true)
+    self.breedsText = breedsText
+
     self:SetPet(nil)
     return inset
 end
@@ -117,6 +124,7 @@ function PetCard:SetPet(pet)
         self.abilitiesHeader:Hide()
         self.sourceText:SetText("")
         self.teamsText:SetText("")
+        if self.breedsText then self.breedsText:SetText("") end
         for i = 1, 6 do self.abilityButtons[i]:Hide() end
         self.content:SetHeight(120)
         return
@@ -183,6 +191,17 @@ function PetCard:SetPet(pet)
         self.teamsText:SetText("|cff888888Not used in any saved teams.|r")
     end
 
-    local h = 150 + (self.sourceText:GetStringHeight() or 20) + (self.teamsText:GetStringHeight() or 16)
-    self.content:SetHeight(math.max(170, h))
+    if self.breedsText and pet.speciesID then
+        local bLines = ns.Breed:BuildTooltipLines(pet.speciesID, nil)
+        local out = {}
+        for _, entry in ipairs(bLines) do
+            out[#out + 1] = type(entry) == "table" and (entry.left .. "    " .. entry.right) or entry
+        end
+        self.breedsText:SetText(table.concat(out, "\n"))
+    end
+
+    local h = 165 + (self.sourceText:GetStringHeight() or 20)
+        + (self.teamsText:GetStringHeight() or 16)
+        + (self.breedsText and self.breedsText:GetStringHeight() or 80)
+    self.content:SetHeight(math.max(180, h))
 end

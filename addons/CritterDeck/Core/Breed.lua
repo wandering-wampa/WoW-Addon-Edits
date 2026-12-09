@@ -53,7 +53,7 @@ function Breed:PredictStats(speciesID, breedID, level, rarity)
 end
 
 --- Deduce Breed ID from live pet stats.
---- Returns: breedID (best match), code ("P/P" or "P/P?"), confidence ("exact"|"ambiguous"|"unknown"), candidates (list of breedIDs)
+--- Returns: breedID (best match), code ("P/P" or "P/P?"), confidence ("exact"|"ambiguous"|"unknown"), candidates (list)
 function Breed:GetBreedByStats(speciesID, level, rarity, maxHealth, power, speed)
     speciesID = tonumber(speciesID)
     level = tonumber(level)
@@ -118,15 +118,12 @@ function Breed:GetBreedByBattlePet(owner, index)
     if not speciesID then return nil, "?", "unknown", {} end
     local level = C_PetBattles.GetLevel(owner, index)
     local rarity = C_PetBattles.GetBreedQuality(owner, index)
-    -- In live C_PetBattles, GetBreedQuality returns 0-based (0=Poor..5=Legendary) in Retail;
-    -- normalize to 1..6 when value < 1 or via Enum convention (Retail 11+/12+ returns 0..5 or 1..6).
     if rarity and rarity == 0 then rarity = 1 end
     local maxHealth = C_PetBattles.GetMaxHealth(owner, index)
     local power = C_PetBattles.GetPower(owner, index)
     local speed = C_PetBattles.GetSpeed(owner, index)
     local bid, code, conf, cands = self:GetBreedByStats(speciesID, level, rarity, maxHealth, power, speed)
     if conf == "unknown" and rarity and rarity >= 1 and rarity <= 5 then
-        -- Fallback if client returned 0-indexed quality (e.g. 3 for Rare instead of 4)
         local bid2, code2, conf2, cands2 = self:GetBreedByStats(speciesID, level, rarity + 1, maxHealth, power, speed)
         if conf2 ~= "unknown" then
             return bid2, code2, conf2, cands2
@@ -151,38 +148,187 @@ function Breed:FormatTooltipLine(speciesID, level, rarity, maxHealth, power, spe
     end
 end
 
--- Hook Blizzard's BattlePetTooltipTemplate so pet cages & links show Breed IDs automatically
-local function HookBattlePetTooltip()
-    if ns._breedTooltipHooked then return end
-    if type(BattlePetTooltipTemplate_SetBattlePet) == "function" and type(hooksecurefunc) == "function" then
-        ns._breedTooltipHooked = true
-        hooksecurefunc("BattlePetTooltipTemplate_SetBattlePet", function(tooltip, data)
-            if not tooltip or not data or not data.speciesID then return end
-            local rarity = tonumber(data.breedQuality)
-            if rarity and rarity >= 0 and rarity <= 5 then rarity = rarity + 1 end
-            local line = Breed:FormatTooltipLine(
-                data.speciesID,
-                data.level,
-                rarity or 4,
-                data.maxHealth,
-                data.power,
-                data.speed
-            )
-            if not line then return end
-            if not tooltip.CritterDeckBreed then
-                local fs = tooltip:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-                fs:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", 10, 8)
-                fs:SetJustifyH("LEFT")
-                tooltip.CritterDeckBreed = fs
+--- Resolve a WoW itemID to a battle pet speciesID (handles both Retail 13-return and single-return signatures).
+function Breed:GetSpeciesIDFromItemID(itemID)
+    itemID = tonumber(itemID)
+    if not itemID or not C_PetJournal or not C_PetJournal.GetPetInfoByItemID then return nil end
+    local r1, _, _, _, _, _, _, canBattle, _, _, _, _, r13 = C_PetJournal.GetPetInfoByItemID(itemID)
+    local sp = tonumber(r13) or tonumber(r1)
+    if sp and sp > 0 then
+        if canBattle == false then return nil end
+        return sp
+    end
+    return nil
+end
+
+--- Build a rich multi-line tooltip breakdown showing:
+---   1. Current hovered pet breed & whether you already own that breed (when stats are provided)
+---   2. Your owned copies (count/limit, breed, rarity, level)
+---   3. Compact 2-column L25 Rare breed stats (H / P / S) with * marking owned breeds & > marking current breed
+function Breed:BuildTooltipLines(speciesID, currentStats)
+    speciesID = tonumber(speciesID)
+    if not speciesID then return {} end
+
+    local lines = {}
+    local ownedList = ns.PetCache and ns.PetCache:GetOwnedBySpecies(speciesID) or {}
+    local ownedBreeds = {}
+    local ownedSummaries = {}
+    for _, p in ipairs(ownedList) do
+        if p.breedID then ownedBreeds[p.breedID] = true end
+        local rar = ns.RARITY_COLORS[p.rarity or 2]
+        local bCode = (p.breedCode and p.breedCode ~= "") and p.breedCode or "?"
+        ownedSummaries[#ownedSummaries + 1] = string.format("%s (%s L%d)",
+            ns.ColorText(bCode, rar and rar.hex or "ffffffff"),
+            rar and rar.name or "?",
+            p.level or 1)
+    end
+
+    local currentBid, currentCode, currentConf
+    if currentStats and currentStats.maxHealth and currentStats.power and currentStats.speed then
+        currentBid, currentCode, currentConf = self:GetBreedByStats(
+            speciesID, currentStats.level, currentStats.rarity,
+            currentStats.maxHealth, currentStats.power, currentStats.speed
+        )
+        if currentConf ~= "unknown" and currentBid then
+            local ownTag = ownedBreeds[currentBid]
+                and "|cff33ff66[Owned]|r"
+                or "|cff44ddff[New Breed]|r"
+            lines[#lines + 1] = string.format("Breed: |cffffd200%s|r (%s) %s",
+                currentCode, self:IDToLabel(currentBid) or "", ownTag)
+            if (currentStats.level or 25) < 25 then
+                local h25, p25, s25 = self:PredictStats(speciesID, currentBid, 25, 4)
+                if h25 then
+                    lines[#lines + 1] = string.format("|cffaaaaaaL25 Rare: %d H / %d P / %d S|r", h25, p25, s25)
+                end
             end
-            tooltip.CritterDeckBreed:SetText(line)
-            tooltip.CritterDeckBreed:Show()
-            if tooltip.GetHeight and tooltip.SetHeight then
-                tooltip:SetHeight(tooltip:GetHeight() + 16)
+        end
+    end
+
+    local numOwned, maxLimit = #ownedList, 3
+    if C_PetJournal and C_PetJournal.GetNumCollectedInfo then
+        local c, l = C_PetJournal.GetNumCollectedInfo(speciesID)
+        if c then numOwned = c end
+        if l and l > 0 then maxLimit = l end
+    end
+
+    if #ownedSummaries > 0 then
+        lines[#lines + 1] = string.format("|cffffd200Owned (%d/%d):|r %s", numOwned, maxLimit, table.concat(ownedSummaries, ", "))
+    else
+        lines[#lines + 1] = string.format("|cffff6666Not Collected (0/%d)|r", maxLimit)
+    end
+
+    -- Compact 2-column L25 Rare breed stat grid (5 rows x 2 columns = all 10 breeds)
+    lines[#lines + 1] = "|cffffd200L25 Rare Breeds (H/P/S)  |cff33ff66* Owned|r"
+    local pairsOrder = {
+        { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 11, 12 },
+    }
+    local function fmtCell(bid)
+        local h, p, s = self:PredictStats(speciesID, bid, 25, 4)
+        local code = self:IDToCode(bid) or "?"
+        local isCurrent = (currentBid == bid)
+        local isOwned = ownedBreeds[bid]
+        local marker = isCurrent and "|cffffd200>|r" or (isOwned and "|cff33ff66*|r" or " ")
+        local codeCol = isCurrent and "ffffd200" or (isOwned and "ff33ff66" or "ffcccccc")
+        local statCol = isCurrent and "ffffffff" or (isOwned and "ffddffdd" or "ff999999")
+        return string.format("%s|c%s%s|r |c%s%d/%d/%d|r", marker, codeCol, code, statCol, h or 0, p or 0, s or 0)
+    end
+    for _, pair in ipairs(pairsOrder) do
+        lines[#lines + 1] = { left = fmtCell(pair[1]), right = fmtCell(pair[2]) }
+    end
+
+    return lines
+end
+
+local function AppendToGameTooltip(tooltip, speciesID, currentStats)
+    if not tooltip or not speciesID then return end
+    local lines = Breed:BuildTooltipLines(speciesID, currentStats)
+    if #lines == 0 then return end
+    tooltip:AddLine(" ")
+    for _, entry in ipairs(lines) do
+        if type(entry) == "table" then
+            if tooltip.AddDoubleLine then
+                tooltip:AddDoubleLine(entry.left, entry.right, 1, 1, 1, 1, 1, 1)
+            else
+                tooltip:AddLine(entry.left .. "   " .. entry.right, 1, 1, 1)
             end
-        end)
+        else
+            tooltip:AddLine(entry, 1, 1, 1, true)
+        end
     end
 end
 
-ns:RegisterWoWEvent("PLAYER_LOGIN", HookBattlePetTooltip)
-ns.HookBattlePetTooltip = HookBattlePetTooltip
+local function AppendToBattlePetTooltip(tooltip, data)
+    if not tooltip or not data or not data.speciesID then return end
+    local rarity = tonumber(data.breedQuality)
+    if rarity and rarity >= 0 and rarity <= 5 then rarity = rarity + 1 end
+    local lines = Breed:BuildTooltipLines(data.speciesID, {
+        level = data.level,
+        rarity = rarity or 4,
+        maxHealth = data.maxHealth,
+        power = data.power,
+        speed = data.speed,
+    })
+    if #lines == 0 then return end
+
+    if type(BattlePetTooltipTemplate_AddTextLine) == "function" then
+        BattlePetTooltipTemplate_AddTextLine(tooltip, " ")
+        for _, entry in ipairs(lines) do
+            local txt = type(entry) == "table" and (entry.left .. "    " .. entry.right) or entry
+            BattlePetTooltipTemplate_AddTextLine(tooltip, txt, 1, 1, 1, true)
+        end
+        return
+    end
+
+    -- Fallback when native BattlePetTooltipTemplate_AddTextLine is unavailable (e.g. minimal mocks)
+    local joined = {}
+    for _, entry in ipairs(lines) do
+        joined[#joined + 1] = type(entry) == "table" and (entry.left .. "    " .. entry.right) or entry
+    end
+    if not tooltip.CritterDeckBreed then
+        local fs = tooltip:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        fs:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", 10, 8)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        tooltip.CritterDeckBreed = fs
+    end
+    tooltip.CritterDeckBreed:SetText(table.concat(joined, "\n"))
+    tooltip.CritterDeckBreed:Show()
+end
+
+-- Hook all 3 native Retail tooltip pipelines: BattlePetTooltip (cages/links), Item (bags/vendors/AH), Unit (world pets)
+local function HookAllTooltips()
+    if not ns._breedTooltipHooked and type(BattlePetTooltipTemplate_SetBattlePet) == "function" and type(hooksecurefunc) == "function" then
+        ns._breedTooltipHooked = true
+        hooksecurefunc("BattlePetTooltipTemplate_SetBattlePet", AppendToBattlePetTooltip)
+    end
+
+    if not ns._itemTooltipHooked and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+        ns._itemTooltipHooked = true
+        if Enum.TooltipDataType.Item then
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+                if not tooltip or not data or not data.id or ns.IsSecret(data.id) then return end
+                local sp = Breed:GetSpeciesIDFromItemID(data.id)
+                if sp then
+                    AppendToGameTooltip(tooltip, sp, nil)
+                end
+            end)
+        end
+        if Enum.TooltipDataType.Unit then
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)
+                if not tooltip or type(UnitBattlePetSpeciesID) ~= "function" then return end
+                local okWild, isWild = pcall(UnitIsWildBattlePet or function() return false end, "mouseover")
+                local okComp, isComp = pcall(UnitIsBattlePet or function() return false end, "mouseover")
+                if not ((okWild and isWild and not ns.IsSecret(isWild)) or (okComp and isComp and not ns.IsSecret(isComp))) then
+                    return
+                end
+                local okSp, sp = pcall(UnitBattlePetSpeciesID, "mouseover")
+                if okSp and sp and not ns.IsSecret(sp) and tonumber(sp) and tonumber(sp) > 0 then
+                    AppendToGameTooltip(tooltip, tonumber(sp), nil)
+                end
+            end)
+        end
+    end
+end
+
+ns:RegisterWoWEvent("PLAYER_LOGIN", HookAllTooltips)
+ns.HookBattlePetTooltip = HookAllTooltips
