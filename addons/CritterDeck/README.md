@@ -1,6 +1,6 @@
 # CritterDeck
 
-**CritterDeck** is an original, clean-room, standalone World of Warcraft Retail (**Midnight 12.1.5+**) battle-pet suite designed to look and behave like a native part of the default Retail UI. It combines Rematch-class team and queue management, Xu-Fu strategy importing and standalone battle script execution, built-in Battle Pet Breed IDs, and PetTracker-style zone progress and wild battle alerts in one addon.
+**CritterDeck** is an original, clean-room, standalone World of Warcraft Retail (**Midnight 12.1.5+**) battle-pet suite designed to look and behave like a native part of the default Retail UI. It combines Rematch-class team and queue management, Xu-Fu strategy importing and standalone battle script execution, built-in Battle Pet Breed IDs, and PetTracker-style zone progress, wild battle alerts, and World Map integration in one addon.
 
 ## Features
 
@@ -8,7 +8,7 @@
   * Docks directly inside `Collections -> Pet Journal` (`Shift+P`) via a native `CritterDeck` checkbox in the Pet Journal bottom bar, matching Blizzard's `LeftInset` / `PetCardInset` proportions (`y = -60` to `y = 26`) so the circular portrait, pet counter, and native header spell buttons stay unobstructed and `CollectionsJournal` is never resized.
   * One-click **Undock** opens a movable, resizable, portrait-free Retail standalone window (starts closed on login and UI reload).
 * **Team Management & Active 3-Pet Loadout:**
-  * Active 3-slot loadout cards with clickable ability tier swaps, live health and XP bars, rarity colors, and breed badges.
+  * Active 3-slot loadout cards styled with Blizzard's native `PetJournal-BattleSlot-Active` texture, pet family embossing, rarity-colored icon borders, native `PetJournal-HealthBar` / `PetJournal-ExpBar` bars, and native 2-choice ability flyout dropdowns (with locked-level overlays, full `PetJournalPrimaryAbilityTooltip`, and right-click quick-swap).
   * Grouped team browser with native 25-unit gold category headers, favorites, win/loss tracking, and one-click smart team loading (prefers exact pet GUID, then best owned copy matching preferred breed/level/rarity/health).
   * Isolated secure utility buttons for **Revive Battle Pets**, **Battle Pet Bandage**, **Safari Hat**, and **Magical Pet Treats**.
 * **Xu-Fu & Rematch v4/v5 Import / Export:**
@@ -21,16 +21,16 @@
 * **Built-In Battle Pet Breed IDs:**
   * Clean-room breed deduction (`B/B`, `P/P`, `S/S`, `H/H`, `H/P`, `P/S`, `H/S`, `P/B`, `S/B`, `H/B`) backed by `Data/BreedData.lua`, generated reproducibly from Blizzard's live DB2 tables (`BattlePetBreedState`, `BattlePetSpeciesState`, `BattlePetBreedQuality`) via `tools/build_breed_data.py`.
   * Displays breeds and Level 25 Rare stat projections across the Pet List, Loadout, Pet Card, battle pet/cage tooltips, and live pet battles.
-* **Zone Wild Pet Tracker, Battle Alerts & World Map Pins:**
+* **Zone Wild Pet Tracker, Battle Alerts & World Map Integration:**
   * Collapsible **Zone Wild Pets** tracker showing current-zone rarity progress and missing/upgradeable wild pets (with weather/season notes parsed live from Blizzard's `C_PetJournal` data).
-  * In-battle **NEW**, **UPGRADE**, and **NEW BREED** wild pet alerts plus an **Enemy Ability & Cooldown Strip** displaying all 6 species abilities, type-effectiveness pips, live cooldowns, and enemy breed.
-  * `WorldMapFrame` pin provider showing auto-recorded wild pet sightings with filter cycling (`Upgrades` / `Missing` / `All` / `Off`) and click-to-waypoint support (native Blizzard waypoints and optional TomTom).
+  * In-battle **NEW**, **UPGRADE**, and **NEW BREED** wild pet alerts plus an **Enemy Ability & Cooldown Strip** displaying all 6 species abilities, type-effectiveness pips, live cooldowns, native ability tooltips, and enemy breed.
+  * Native World Map integration: hooks Blizzard's `MENU_WORLD_MAP_TRACKING` filter dropdown, places a circular Pet Paw button inside `WorldMapFrame:GetCanvasContainer()` (compatible with default World Map and Leatrix Maps), toggles a searchable in-map Zone Wild Pets overlay, and automatically records wild pet sightings on wild battle start, mouseover, and target (`UPDATE_MOUSEOVER_UNIT` / `PLAYER_TARGET_CHANGED`) with click-to-waypoint support (Blizzard waypoints and optional TomTom).
 
 ## Installation
 
 1. Download `CritterDeck.zip` from the latest release.
 2. Extract the archive and place the `CritterDeck` folder directly into your WoW Retail `Interface/AddOns/` directory so that `Interface/AddOns/CritterDeck/CritterDeck.toc` exists.
-3. Restart WoW or `/reload`.
+3. Fully exit and relaunch WoW the first time you install a new addon folder (subsequent edits to existing files load with `/reload`).
 
 ## Commands & Keybindings
 
@@ -47,28 +47,124 @@ Keybindings (in **Options -> Keybindings -> AddOns -> CritterDeck**):
 * **Run Next Battle Script Step**
 * **Toggle Zone Pet Tracker**
 
-## Native UI References
+---
 
-Visual hierarchy, proportions, and controls follow `docs/retail-ui-style.md` and Blizzard's Midnight 12.1.5 interface definitions:
-* `Blizzard_Collections/Shared/Blizzard_Collections.xml` (`CollectionsJournal`, `703x606`)
-* `Blizzard_Collections/Shared/Blizzard_PetCollection.xml` (`PetJournal`, `LeftInset`, `PetCardInset`, `RightInset`, `MinimalScrollBar`, `WowStyle1FilterDropdownTemplate`)
-* `Blizzard_ProfessionsTemplates/Blizzard_ProfessionsRecipeList.xml` (25-unit gold category headers, untiled recipe-list inset background, exclusive hover/selection)
-* `Blizzard_PetBattleUI/Shared/Blizzard_PetBattleUI.xml` (`PetBattleFrame.BottomFrame` and `ActiveEnemy`)
+## Maintenance Guide
 
-## Validation & Limitations
+Most WoW updates require **little or no code changes** because CritterDeck reads pets, abilities, zones, and battle state live from Blizzard's `C_PetJournal` and `C_PetBattles` APIs. Follow these runbooks whenever Blizzard releases a patch or expansion:
 
-* **Automated validation:** Run `tools/test_critter_deck.py` with Python and `lupa` installed (`PYTHONPATH=local-work/test-deps python tools/test_critter_deck.py`). The suite verifies DB2 breed math, Xu-Fu/Rematch v4 & v5 import/export, leveling queue & smart team loading, Midnight `issecretvalue` safety, all battle script actions/conditions, PetTracker alerts/zone progress/map pins, Day-1 Pet Journal docking without resizing `CollectionsJournal`, pooled row reuse, and strict Blizzard template contracts.
-* **Live-client note:** Headless Lua 5.1 tests validate behavior and template contracts, not Blizzard's live renderer; visual alignment and live pet-battle interaction should be confirmed in game after updates.
-* **World Map wild spawns:** Because Blizzard's API does not expose static wild pet spawn coordinates, map pins populate automatically as you encounter wild pet battles in each zone (while the Zone Wild Pets tracker works immediately in every zone using live `C_PetJournal` data).
+### 1. New WoW Patch (TOC Interface Bump)
 
-## Data Regeneration
+1. In WoW chat, run `/run print(select(4, GetBuildInfo()))` to get the exact 6-digit interface number (for example, `120105` or `120200`).
+2. Update `## Interface:` and `## Version:` at the top of `addons/CritterDeck/CritterDeck.toc`.
+3. Run the automated Lua 5.1 test suite (see **Running Tests** below).
+4. Test in game (see **Live-Client Smoke Test** below), then commit and push.
 
-To refresh `Data/BreedData.lua` after a future WoW expansion or patch adds new battle pet species:
+### 2. New Battle Pets / Expansion (Regenerating Breed Data)
+
+New pets with standard `{0, 0, 0}` base stat deltas work automatically without any update. Whenever a major patch adds new species with custom stat deltas, refresh `Data/BreedData.lua` in one command — never edit `BreedData.lua` by hand:
 
 ```powershell
 python tools/build_breed_data.py
 ```
 
+What this script does:
+* Downloads Blizzard's public DB2 CSVs (`BattlePetBreedState`, `BattlePetBreedQuality`, `BattlePetSpeciesState`, `BattlePetSpecies`) from `https://wago.tools/db2/`.
+* Rebuilds `addons/CritterDeck/Data/BreedData.lua` cleanly and deterministically.
+* Inspect `git diff addons/CritterDeck/Data/BreedData.lua`, run `tools/test_critter_deck.py`, and commit the refreshed table.
+
+### 3. Running Automated Tests & Building ZIPs
+
+Install Python 3.11+ and `lupa==2.8` (once):
+
+```powershell
+python -m pip install lupa==2.8
+```
+
+Run the CritterDeck Lua 5.1 suite and build manual-install ZIPs:
+
+```powershell
+python tools/test_critter_deck.py
+python tools/package_addons.py
+```
+
+What `tools/test_critter_deck.py` verifies:
+* Every `.lua` file in `CritterDeck.toc` compiles and loads cleanly in Lua 5.1, and `Bindings.xml` is valid XML.
+* DB2 breed round-trip math across all 10 breeds (`3–12`), tooltip hooking, and Level 25 projections.
+* Xu-Fu / Rematch v4 & v5 import/export strings, bulk paste, and `BEGIN PET BATTLE SCRIPT` extraction.
+* Smart breed-preferring team loading, leveling queue preference filtering/graduation, and Midnight `issecretvalue` / `InCombatLockdown` safety.
+* Battle script lexer/parser/evaluator (nested `if/endif`, operator precedence, 38 conditions, hardware-event execution).
+* Day-1 `PetJournal` zero-resize docking (`y = -60` portrait clearance), native `PetJournalPrimaryAbilityTooltip` + 2-choice ability flyout, pooled row reuse, `MENU_WORLD_MAP_TRACKING` hook, canvas map button/overlay, mouseover wild pet sighting recording, and strict Blizzard template contracts (rejecting removed global `MouseIsOver` and invalid `WowStyle1FilterDropdownTemplate` methods).
+
+### 4. Troubleshooting Future Blizzard API / UI Changes
+
+If a future patch breaks a specific panel or throws a Lua error, check these isolated integration points against Blizzard's live UI source at `https://github.com/Gethe/wow-ui-source` (`live` branch):
+
+| Symptom | File(s) to Check | Native Blizzard Reference |
+| :--- | :--- | :--- |
+| Pet Journal docking misaligned or missing checkbox | `UI/JournalDock.lua`, `UI/Shell.lua` | `Blizzard_Collections/Shared/Blizzard_PetCollection.xml` |
+| Ability tooltip or flyout error | `UI/Style.lua`, `UI/LoadoutPanel.lua`, `UI/PetCard.lua` | `Blizzard_Collections/Shared/Blizzard_PetCollection.lua` (`PetJournal_ShowAbilityTooltip`) |
+| World Map filter menu or pin positioning broken | `UI/WorldMapPins.lua` | `Blizzard_WorldMap/Blizzard_WorldMapTemplates.lua` (`MENU_WORLD_MAP_TRACKING`, `GetCanvasContainer`) |
+| Secret value error on targeting or mouseover | `Core/Init.lua`, `Core/Targets.lua`, `Core/ZoneTracker.lua` | Verify `ns.IsSecret()` / `pcall()` guards around `UnitGUID`, `UnitName`, `UnitIsWildBattlePet` |
+| Filter dropdown error on open | `UI/PetListPanel.lua`, `UI/QueuePanel.lua` | `Blizzard_Menu/MenuTemplates.lua` (`WowStyle1FilterDropdownTemplate` uses `SetText`, never `SetDefaultText`/`OverrideText`) |
+| Battle script condition or HUD error | `Engine/ScriptEngine.lua`, `UI/BattleHUD.lua` | `Blizzard_PetBattleUI/Shared/Blizzard_PetBattleUI.lua` |
+
+### 5. Live-Client Smoke Test Checklist
+
+Headless Lua tests validate logic and template contracts, not Blizzard's live renderer. After any code change, run `/reload` in game and verify:
+1. **Pet Journal (`Shift+P`):** `CritterDeck` bottom checkbox toggles cleanly; portrait, pet counter, and header spell buttons are unobstructed; switching to Mounts/Appearances hides CritterDeck cleanly.
+2. **Loadout & Ability Flyout:** Left-click an unlocked ability to open the 2-choice flyout, hover both choices for native tooltips, select an ability, and right-click to quick-swap with instant tooltip update.
+3. **Standalone Mode:** Click **Undock** (or `/cdeck` / minimap left-click), drag, resize, `/reload`, and confirm the standalone window starts closed.
+4. **Xu-Fu Import & Battle Runner:** Import a Xu-Fu team string with an embedded script, load it, enter a pet battle, and press the Battle HUD **Run Next Step** button (or bound key) with zero Lua or taint errors.
+5. **World Map (`M`) & Zone Tracker:** Open the World Map, verify the **CritterDeck** section inside Blizzard's top-right gold filter menu and the circular Pet Paw button inside the map canvas; test hovering/clicking the paw button and opening `/cdeck tracker`.
+
+---
+
+## Moving to a Dedicated GitHub Repo & Publishing on CurseForge
+
+When CritterDeck is ready to move out of this collection into its own standalone GitHub repository and publish publicly on CurseForge:
+
+### 1. Standalone Repository Layout
+
+Create a dedicated repository (for example, `wandering-wampa/CritterDeck`) containing:
+* The contents of `addons/CritterDeck/` at the repository root (so `CritterDeck.toc` sits at the root, or configure `.pkgmeta` `move-folders` if kept in a subfolder).
+* `tools/build_breed_data.py` and `tools/test_critter_deck.py`.
+* A clean open-source `LICENSE` file (such as **MIT**, since 100% of CritterDeck is original clean-room code).
+* A `.pkgmeta` file telling the CurseForge packager which development files (`tools/`, `.github/`, `README.md`) to exclude from the release ZIP.
+
+Example `.pkgmeta`:
+
+```yaml
+package-as: CritterDeck
+
+ignore:
+  - .github
+  - tools
+  - README.md
+```
+
+### 2. Automated CurseForge Releases (BigWigsMods/packager)
+
+1. Create a new World of Warcraft project named **CritterDeck** on CurseForge Authors (`https://authors.curseforge.com`) and note its numeric **Project ID**.
+2. Add `## X-Curse-Project-ID: <your-project-id>` to `CritterDeck.toc`.
+3. Generate a CurseForge API Token in your CurseForge author settings and save it in your GitHub repository under **Settings -> Secrets and variables -> Actions -> `CF_API_KEY`**.
+4. Add a GitHub Actions workflow triggered on version tags (`v*`, e.g., `git tag v1.0.0 && git push origin v1.0.0`) that runs `python tools/test_critter_deck.py` and then invokes `BigWigsMods/packager@v2` with `CF_API_KEY` — automatically publishing the clean release ZIP to **both CurseForge and GitHub Releases** on every tag.
+
+### 3. Pre-Publication Checklist
+
+* Confirm `CritterDeck` is 100% clean-room with an explicit `LICENSE` file and zero third-party All-Rights-Reserved files or personal paths.
+* Capture 4–6 crisp Retail screenshots (Docked Pet Journal view, Standalone view, Ability Flyout + Native Tooltip, Xu-Fu Import Preview, Pet Battle HUD with Script Runner & Wild Alerts, World Map Integration) for the CurseForge project page.
+* Tag `v1.0.0` once live testing passes with zero Lua errors.
+
+## Native UI References
+
+Visual hierarchy, proportions, and controls follow `docs/retail-ui-style.md` and Blizzard's Midnight 12.1.5 interface definitions:
+* `Blizzard_Collections/Shared/Blizzard_Collections.xml` (`CollectionsJournal`, `703x606`)
+* `Blizzard_Collections/Shared/Blizzard_PetCollection.xml` & `.lua` (`PetJournal`, `PetJournal-BattleSlot-Active`, `PetJournal-HealthBar-*`, `PetJournal-ExpBar-*`, `PetJournal-LevelBubble`, `FlyoutArrow`, `PetJournal_ShowAbilityTooltip`)
+* `Blizzard_ProfessionsTemplates/Blizzard_ProfessionsRecipeList.xml` (25-unit gold category headers, untiled recipe-list inset background, exclusive hover/selection)
+* `Blizzard_WorldMap/Blizzard_WorldMap.lua` & `Blizzard_WorldMapTemplates.lua` (`MENU_WORLD_MAP_TRACKING`, `GetCanvasContainer`)
+* `Blizzard_PetBattleUI/Shared/Blizzard_PetBattleUI.xml` (`PetBattleFrame.BottomFrame`, `ActiveEnemy`)
+
 ## Authorship
 
-Original clean-room addon created for this collection (`wandering-wampa`).
+Original clean-room addon created by `wandering-wampa`.
