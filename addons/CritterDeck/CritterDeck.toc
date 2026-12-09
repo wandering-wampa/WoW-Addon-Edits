@@ -10,6 +10,7 @@
 
 Data\BreedData.lua
 Data\TamerPOIData.lua
+Data\WildSpawnData.lua
 Core\Init.lua
 Core\Database.lua
 Core\Breed.lua

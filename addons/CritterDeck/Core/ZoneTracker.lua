@@ -119,6 +119,7 @@ function ZoneTracker:GetZoneProgress(mapID, explicitZoneName)
             icon = item.icon,
             petType = item.petType,
             condition = item.condition,
+            spawnNote = self:GetSpawnNote(item.speciesID),
             bestRarity = bestRarity,
             status = status,
             breedText = table.concat(breedCodes, ", "),
@@ -135,6 +136,7 @@ function ZoneTracker:GetZoneProgress(mapID, explicitZoneName)
     return {
         mapID = mapID,
         zoneName = zoneName,
+        petLevel = self:GetZonePetLevel(mapID),
         total = #rows,
         collected = collected,
         rareCount = rareCount,
@@ -233,9 +235,83 @@ function ZoneTracker:RecordSighting(speciesID, mapID, x, y)
     return true
 end
 
+local BASE36_VAL = {}
+do
+    local chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    for i = 1, #chars do
+        BASE36_VAL[chars:byte(i)] = i - 1
+    end
+end
+
+local decodedCuratedCache = {}
+
+local function DecodeCuratedMapSpawns(mapID)
+    if decodedCuratedCache[mapID] then return decodedCuratedCache[mapID] end
+    local out = {}
+    local rawMap = ns.WILD_SPAWNS and ns.WILD_SPAWNS[mapID]
+    if type(rawMap) == "table" then
+        for speciesID, enc in pairs(rawMap) do
+            if type(enc) == "string" then
+                local n = #enc
+                for i = 1, n - 3, 4 do
+                    local x1, x2, y1, y2 = enc:byte(i, i + 3)
+                    local xv = (BASE36_VAL[x1] or 0) * 36 + (BASE36_VAL[x2] or 0)
+                    local yv = (BASE36_VAL[y1] or 0) * 36 + (BASE36_VAL[y2] or 0)
+                    out[#out + 1] = {
+                        speciesID = speciesID,
+                        x = xv / 1000,
+                        y = yv / 1000,
+                        source = "curated",
+                    }
+                end
+            end
+        end
+    end
+    decodedCuratedCache[mapID] = out
+    return out
+end
+
+function ZoneTracker:GetSpawnNote(speciesID)
+    return (ns.WILD_SPAWN_NOTES and ns.WILD_SPAWN_NOTES[tonumber(speciesID) or 0]) or ""
+end
+
+function ZoneTracker:GetZonePetLevel(mapID)
+    return ns.ZONE_PET_LEVELS and ns.ZONE_PET_LEVELS[tonumber(mapID) or 0] or nil
+end
+
 function ZoneTracker:GetMapSightings(mapID)
-    local spawns = ns.GetDB().spawns
-    return spawns[tonumber(mapID) or 0] or {}
+    mapID = tonumber(mapID) or 0
+    local out = {}
+    local curated = DecodeCuratedMapSpawns(mapID)
+    for i = 1, #curated do
+        out[#out + 1] = curated[i]
+    end
+    local recorded = ns.GetDB().spawns[mapID]
+    if recorded then
+        local thresholdSq = 0.025 * 0.025
+        for _, pin in ipairs(recorded) do
+            local dup = false
+            for i = 1, #curated do
+                local c = curated[i]
+                if c.speciesID == pin.speciesID then
+                    local dx, dy = c.x - pin.x, c.y - pin.y
+                    if (dx * dx + dy * dy) <= thresholdSq then
+                        dup = true
+                        break
+                    end
+                end
+            end
+            if not dup then
+                out[#out + 1] = {
+                    speciesID = pin.speciesID,
+                    x = pin.x,
+                    y = pin.y,
+                    source = "recorded",
+                }
+            end
+        end
+    end
+    return out
 end
 
 function ZoneTracker:RecordCurrentWildBattle()

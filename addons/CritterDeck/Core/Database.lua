@@ -14,6 +14,7 @@ local DEFAULT_SETTINGS = {
     mapPinFilter = "upgrades", -- "all" | "upgrades" | "missing" | "off"
     showTamerPins = true,
     showMapOverlay = false,
+    mapOverlayCollapsed = false,
     showBattleHUD = true,
     showBattleNotes = true,
     battleNotesPos = nil,

@@ -822,6 +822,11 @@ assert(ns.WorldMapPins.mapButton.countText:GetText() == "2") -- 1 Missing + 1 Up
 -- Click canvas button to toggle in-map Zone Wild Pets overlay
 ns.WorldMapPins.mapButton.scripts.OnClick(ns.WorldMapPins.mapButton, "LeftButton")
 assert(ns.WorldMapPins.overlay and ns.WorldMapPins.overlay:IsShown())
+assert(ns.WorldMapPins.overlay:GetHeight() < 220, "Map overlay should content-fit tightly to small zones")
+ns.WorldMapPins.overlay.collapseBtn.scripts.OnClick()
+assert(ns.WorldMapPins.overlay:GetHeight() == 24 and not ns.WorldMapPins.overlay.scroll:IsShown())
+ns.WorldMapPins.overlay.collapseBtn.scripts.OnClick()
+assert(ns.WorldMapPins.overlay.scroll:IsShown())
 assert(#ns.WorldMapPins:GetTamerPOIsForMap(37) >= 1, "Elwynn Forest (37) must have DB2 pet tamer POI")
 assert(#ns.WorldMapPins:GetPinsForMap(37) == 3 + #ns.WorldMapPins:GetTamerPOIsForMap(37)) -- upgrades filter + DB2 tamers
 assert(ns.WorldMapPins:CycleFilter() == "missing")
@@ -833,6 +838,16 @@ function UnitBattlePetSpeciesID(u) return u == "mouseover" and 401 or nil end
 C_Map.GetPlayerMapPosition = function() return { x = 0.22, y = 0.33 } end
 fireEvent("UPDATE_MOUSEOVER_UNIT")
 assert(#ns.ZoneTracker:GetMapSightings(37) == 4)
+-- Curated MIT WildSpawnData decoding: Maldraxxus (1536) has pre-populated pins, Storm Peaks (120) has pet battle level & Arctic Fox Kit (558) snow note
+local maldPins = ns.ZoneTracker:GetMapSightings(1536)
+assert(#maldPins >= 6, "Maldraxxus (1536) must decode curated wild spawn pins from WildSpawnData")
+assert(ns.ZoneTracker:GetZonePetLevel(120) == 22, "Storm Peaks (120) should have pet battle level 22")
+assert(ns.ZoneTracker:GetSpawnNote(558):lower():find("snow", 1, true), "Arctic Fox Kit (558) should include weather spawn note")
+-- Clicking an already-owned Rare pet in the overlay must STILL show its pins even under 'upgrades' filter
+ns.WorldMapPins:SetFilter("upgrades")
+ns.WorldMapPins.highlightSpeciesID = 400 -- Rare owned Stormwind Rat
+assert(ns.WorldMapPins:PassesFilter(400) == true and ns.WorldMapPins:PassesFilter(847) == false)
+ns.WorldMapPins.highlightSpeciesID = nil
 
 -- 8. Day-1 PetJournal Zero-Taint Integration, Standalone Lifecycle & Pooled Row Reuse
 CollectionsJournal = makeObj(); CollectionsJournal:SetSize(703, 606)

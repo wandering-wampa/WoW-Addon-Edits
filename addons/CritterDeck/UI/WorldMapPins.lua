@@ -20,11 +20,12 @@ local FILTER_LABELS = {
 local OVERLAY_ROW_H = 26
 
 function WorldMapPins:PassesFilter(speciesID)
+    -- Explicitly clicking a pet in the Zone Pets panel always reveals its spawn pins
+    if self.highlightSpeciesID then
+        return speciesID == self.highlightSpeciesID
+    end
     local mode = ns.GetDB().settings.mapPinFilter or "upgrades"
     if mode == "off" then return false end
-    if self.highlightSpeciesID and speciesID ~= self.highlightSpeciesID then
-        return false
-    end
     local search = ns.Trim(self.searchText or ""):lower()
     if search ~= "" then
         local info = ns.PetCache:GetSpeciesInfo(speciesID)
@@ -129,6 +130,25 @@ function WorldMapPins:ToggleMapOverlay()
     self:RefreshOverlay()
 end
 
+function WorldMapPins:ToggleMapOverlayCollapsed()
+    local db = ns.GetDB()
+    db.settings.mapOverlayCollapsed = not db.settings.mapOverlayCollapsed
+    self:RefreshOverlay()
+end
+
+--- Public clean-room extension hook for optional spawn data packs or shared sightings.
+function ns:RegisterSpawnData(mapID, speciesID, coordsList)
+    if not mapID or not speciesID or type(coordsList) ~= "table" then return 0 end
+    local added = 0
+    for _, pt in ipairs(coordsList) do
+        local x, y = pt.x or pt[1], pt.y or pt[2]
+        if x and y and ns.ZoneTracker:RecordSighting(speciesID, mapID, x, y) then
+            added = added + 1
+        end
+    end
+    return added
+end
+
 function WorldMapPins:RefreshAll()
     if self.provider and self.provider.RefreshAllData then
         self.provider:RefreshAllData()
@@ -185,11 +205,19 @@ local function AcquireOverlayRow(parent, idx)
             WorldMapPins.statusMsg = ""
         else
             WorldMapPins.highlightSpeciesID = self.speciesID
+            local pinCount = 0
+            for _, p in ipairs(self.mapID and ns.ZoneTracker:GetMapSightings(self.mapID) or {}) do
+                if p.speciesID == self.speciesID then pinCount = pinCount + 1 end
+            end
             local set = self.mapID and WorldMapPins:SetWaypointForSpecies(self.mapID, self.speciesID) or false
+            local note = self.entry and self.entry.spawnNote or ""
             if set then
-                WorldMapPins.statusMsg = "|cff33ff66Waypoint set for " .. (self.entry and self.entry.name or "pet") .. ".|r"
+                WorldMapPins.statusMsg = string.format("|cff33ff66Waypoint set for %s (%d pin%s).|r",
+                    self.entry and self.entry.name or "pet", pinCount, pinCount == 1 and "" or "s")
+            elseif note ~= "" then
+                WorldMapPins.statusMsg = "|cffffd200" .. note .. "|r"
             else
-                WorldMapPins.statusMsg = "|cffffd200No spawn pin yet — hover or battle one in this zone to pin it.|r"
+                WorldMapPins.statusMsg = "|cffffd200Zone-wide spawn — hover or battle one here to pin its spot.|r"
             end
         end
         WorldMapPins:RefreshAll()
@@ -205,6 +233,9 @@ local function AcquireOverlayRow(parent, idx)
             if self.entry.condition and self.entry.condition ~= "" then
                 GameTooltip:AddLine("Condition: " .. self.entry.condition, 0.7, 0.9, 1, true)
             end
+            if self.entry.spawnNote and self.entry.spawnNote ~= "" then
+                GameTooltip:AddLine(self.entry.spawnNote, 0.9, 0.9, 0.75, true)
+            end
             GameTooltip:AddLine("Click to isolate map pins & set waypoint.", 0.8, 0.8, 0.8)
             GameTooltip:Show()
         end
@@ -218,17 +249,22 @@ end
 function WorldMapPins:CreateMapOverlay(canvasContainer)
     if self.overlay then return self.overlay end
     local panel = ns.Style.CreateInset(canvasContainer, nil, true)
-    panel:SetSize(244, 254)
+    panel:SetSize(236, 180)
     panel:SetPoint("TOPLEFT", canvasContainer, "TOPLEFT", 12, -40)
     panel:SetFrameStrata("HIGH")
     panel:SetFrameLevel((canvasContainer:GetFrameLevel() or 1) + 40)
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:EnableMouseWheel(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
     panel:Hide()
 
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     title:SetPoint("TOPLEFT", 8, -7)
-    title:SetPoint("RIGHT", -24, 0)
+    title:SetPoint("RIGHT", -46, 0)
     title:SetJustifyH("LEFT")
     panel.title = title
 
@@ -240,6 +276,15 @@ function WorldMapPins:CreateMapOverlay(canvasContainer)
         panel:Hide()
     end)
     panel.closeBtn = close
+
+    local collapse = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    collapse:SetSize(20, 18)
+    collapse:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    collapse:SetText("-")
+    collapse:SetScript("OnClick", function()
+        WorldMapPins:ToggleMapOverlayCollapsed()
+    end)
+    panel.collapseBtn = collapse
 
     local search = CreateFrame("EditBox", "CritterDeckMapSearchBox", panel, "SearchBoxTemplate")
     search:SetSize(214, 18)
@@ -288,7 +333,23 @@ function WorldMapPins:RefreshOverlay()
         return
     end
 
-    panel.title:SetText(prog.zoneName ~= "" and (prog.zoneName .. " Pets") or "Zone Wild Pets")
+    local collapsed = ns.GetDB().settings.mapOverlayCollapsed == true
+    local baseTitle = prog.zoneName ~= "" and (prog.zoneName .. " Pets") or "Zone Wild Pets"
+    if prog.petLevel and not collapsed then
+        baseTitle = string.format("%s (Lvl %d)", baseTitle, prog.petLevel)
+    end
+    panel.title:SetText(collapsed and string.format("%s (%d/%d)", baseTitle, prog.rareCount, prog.total) or baseTitle)
+    if panel.collapseBtn then panel.collapseBtn:SetText(collapsed and "+" or "-") end
+    panel.searchBox:SetShown(not collapsed)
+    panel.progressBar:SetShown(not collapsed)
+    panel.scroll:SetShown(not collapsed)
+    if panel.statusFooter then panel.statusFooter:SetShown(not collapsed) end
+    if collapsed then
+        panel:SetHeight(24)
+        panel:Show()
+        return
+    end
+
     local total = math.max(1, prog.total)
     panel.progressBar:SetMinMaxValues(0, total)
     panel.progressBar:SetValue(prog.rareCount)
@@ -339,12 +400,14 @@ function WorldMapPins:RefreshOverlay()
         self.overlayRows[i]:Hide()
     end
     panel.content:SetHeight(math.max(1, shown * OVERLAY_ROW_H))
+    local fitListH = math.min(156, math.max(28, shown * OVERLAY_ROW_H))
+    panel:SetHeight(64 + fitListH + 34)
     if panel.statusFooter then
         local sightingCount = #(ns.ZoneTracker:GetMapSightings(mapID) or {})
         local tamerCount = #self:GetTamerPOIsForMap(mapID)
         panel.statusFooter:SetText((self.statusMsg and self.statusMsg ~= "")
             and self.statusMsg
-            or string.format("|cffaaaaaa%d recorded wild pins, %d tamers on map|r", sightingCount, tamerCount))
+            or string.format("|cffaaaaaa%d wild pins, %d tamer%s on map|r", sightingCount, tamerCount, tamerCount == 1 and "" or "s"))
     end
     panel:Show()
 end
@@ -509,7 +572,11 @@ function WorldMapPins:Install()
                             GameTooltip:SetText(info and info.name or ("Species " .. p.speciesID))
                             GameTooltip:AddLine(bestR == 0 and "|cffff5555Uncollected Wild Pet|r"
                                 or ("Owned: " .. ns.ColorText(rar and rar.name or "?", rar and rar.hex or "ffffffff")), 1, 1, 1)
-                            GameTooltip:AddLine("Click to set waypoint.", 0.7, 0.9, 1)
+                            local note = ns.ZoneTracker:GetSpawnNote(p.speciesID)
+                            if note ~= "" then
+                                GameTooltip:AddLine(note, 0.9, 0.9, 0.75, true)
+                            end
+                            GameTooltip:AddLine(string.format("Coords: %.1f, %.1f — Click for waypoint.", (p.x or 0) * 100, (p.y or 0) * 100), 0.7, 0.9, 1)
                         end
                         GameTooltip:Show()
                     end)
@@ -535,16 +602,25 @@ function WorldMapPins:Install()
                 pin.x = entry.x
                 pin.y = entry.y
                 if entry.kind == "tamer" then
+                    pin:SetSize(22, 22)
+                    pin.icon:SetSize(18, 18)
                     pin.icon:SetTexture("Interface\\Icons\\Tracking_WildPet")
                     pin.ring:SetVertexColor(1.0, 0.82, 0.0, 1)
                 elseif entry.kind == "stable" then
+                    pin:SetSize(22, 22)
+                    pin.icon:SetSize(18, 18)
                     pin.icon:SetTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
                     pin.ring:SetVertexColor(0.35, 0.9, 0.45, 1)
                 else
+                    local isSelected = WorldMapPins.highlightSpeciesID and WorldMapPins.highlightSpeciesID == entry.speciesID
+                    pin:SetSize(isSelected and 24 or 18, isSelected and 24 or 18)
+                    pin.icon:SetSize(isSelected and 19 or 14, isSelected and 19 or 14)
                     local info = ns.PetCache:GetSpeciesInfo(entry.speciesID)
                     pin.icon:SetTexture((info and info.icon) or "Interface\\Icons\\INV_Pet_BattlePetTraining")
                     local bestR = ns.PetCache:GetHighestOwnedRarity(entry.speciesID)
-                    if bestR == 0 then
+                    if isSelected then
+                        pin.ring:SetVertexColor(1.0, 0.86, 0.1, 1)
+                    elseif bestR == 0 then
                         pin.ring:SetVertexColor(1, 0.25, 0.25, 1)
                     elseif bestR < 4 then
                         pin.ring:SetVertexColor(0.25, 0.85, 1, 1)

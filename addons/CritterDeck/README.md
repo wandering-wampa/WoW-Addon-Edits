@@ -60,18 +60,21 @@ Most WoW updates require **little or no code changes** because CritterDeck reads
 3. Run the automated Lua 5.1 test suite (see **Running Tests** below).
 4. Test in game (see **Live-Client Smoke Test** below), then commit and push.
 
-### 2. New Battle Pets / Expansion (Regenerating Breed Data)
+### 2. New Battle Pets / Expansion (Regenerating Data Tables)
 
-New pets with standard `{0, 0, 0}` base stat deltas work automatically without any update. Whenever a major patch adds new species with custom stat deltas, refresh `Data/BreedData.lua` in one command — never edit `BreedData.lua` by hand:
+New pets with standard `{0, 0, 0}` base stat deltas work automatically without any update. Whenever a major patch adds new species, tamers, or wild pet zones, refresh the generated data tables in one step — never edit the `Data/*.lua` files by hand:
 
 ```powershell
 python tools/build_breed_data.py
+python tools/build_poi_data.py
+python tools/build_spawn_data.py
 ```
 
-What this script does:
-* Downloads Blizzard's public DB2 CSVs (`BattlePetBreedState`, `BattlePetBreedQuality`, `BattlePetSpeciesState`, `BattlePetSpecies`) from `https://wago.tools/db2/`.
-* Rebuilds `addons/CritterDeck/Data/BreedData.lua` cleanly and deterministically.
-* Inspect `git diff addons/CritterDeck/Data/BreedData.lua`, run `tools/test_critter_deck.py`, and commit the refreshed table.
+What these scripts do:
+* `build_breed_data.py`: Downloads Blizzard's public DB2 CSVs (`BattlePetBreedState`, `BattlePetBreedQuality`, `BattlePetSpeciesState`, `BattlePetSpecies`) from `https://wago.tools/db2/` and rebuilds `addons/CritterDeck/Data/BreedData.lua`.
+* `build_poi_data.py`: Downloads Blizzard's public `AreaPOI`, `UiMap`, and `UiMapAssignment` DB2s from `https://wago.tools/db2/` and rebuilds `addons/CritterDeck/Data/TamerPOIData.lua` (Pet Tamer and Stable Master pins & regional trainer directory).
+* `build_spawn_data.py`: Combines Blizzard's `BattlePetSpecies.db2` with curated wild pet spawn coordinates, weather/location notes, and zone pet battle levels from MIT-licensed **AllTheThings** (`ATTWoWAddon/AllTheThings`) into compact base-36 `addons/CritterDeck/Data/WildSpawnData.lua`.
+* Inspect `git diff addons/CritterDeck/Data/`, run `tools/test_critter_deck.py`, and commit the refreshed tables.
 
 ### 3. Running Automated Tests & Building ZIPs
 
@@ -165,6 +168,7 @@ Visual hierarchy, proportions, and controls follow `docs/retail-ui-style.md` and
 * `Blizzard_WorldMap/Blizzard_WorldMap.lua` & `Blizzard_WorldMapTemplates.lua` (`MENU_WORLD_MAP_TRACKING`, `GetCanvasContainer`)
 * `Blizzard_PetBattleUI/Shared/Blizzard_PetBattleUI.xml` (`PetBattleFrame.BottomFrame`, `ActiveEnemy`)
 
-## Authorship
+## Authorship & Attribution
 
 Original clean-room addon created by `wandering-wampa`.
+Curated wild pet spawn coordinates, weather/location notes, and zone pet battle levels in `Data/WildSpawnData.lua` are compiled from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT License, Copyright (c) 2026 AllTheThings WoW Addon) and Blizzard `BattlePetSpecies.db2` metadata.
