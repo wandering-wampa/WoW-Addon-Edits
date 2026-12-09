@@ -309,6 +309,13 @@ speciesDB = {
     [746]  = { name = "Emperor Crab", icon = 1008, petType = 9, isWild = true, canBattle = true,
                sourceText = "|cFFFFD200Pet Battle: |rDread Wastes",
                abilities = { 611, 612, 613, 614, 615, 616 } },
+    [1931] = { name = "Court Scribe", icon = 1009, petType = 4, isWild = false, canBattle = true,
+               sourceText = "Revendreth", abilities = { 218, 1231, 422, 100, 101, 102 } },
+    [2717] = { name = "Microbot XD", icon = 1010, petType = 10, isWild = false, canBattle = true,
+               sourceText = "Mechagon", abilities = { 208, 209, 1585, 103, 104, 105 } },
+    [1165] = { name = "Nexus Whelpling", icon = 1011, petType = 2, isWild = true, canBattle = true,
+               sourceText = "|cFFFFD200Pet Battle: |rBorean Tundra",
+               abilities = { 122, 489, 589, 106, 107, 108 } },
 }
 
 abilityInfoDB = {
@@ -555,12 +562,25 @@ BattlePetTooltipTemplate_SetBattlePet(tip, {
 assert(tip.CritterDeckBreed and tip.CritterDeckBreed:GetText():find("S/S", 1, true))
 assert(tip.CritterDeckBreed:GetText():find("L25 Rare", 1, true))
 
--- 3. Xu-Fu & Rematch v4/v5 Codec verification (including real Squirt string + embedded script!)
-local squirtStr = "Deebs, Tyri and Puzzle:79179:21151GR:22251FJ:ZL:P:250:0:1:24:1:7:N:Keep leveling pet safe!\\n-----BEGIN PET BATTLE SCRIPT-----\\nuse(Time Bomb:602)\\nuse(Explode:282) [enemy.hp.can_explode]\\nchange(next)\\n-----END PET BATTLE SCRIPT-----"
+-- 3. Xu-Fu & Rematch v4/v5 Codec verification (including real Squirt + real Maldraxxus Xu-Fu string!)
+local squirtStr = "Deebs, Tyri and Puzzle:2DAB:21151GR:22251FJ:ZL:P:250:0:1:24:1:7:N:Keep leveling pet safe!\\n-----BEGIN PET BATTLE SCRIPT-----\\nuse(Time Bomb:602)\\nuse(Explode:282) [enemy.hp.can_explode]\\nchange(next)\\n-----END PET BATTLE SCRIPT-----"
 local parsed, err = ns.Codec:ParseTeamString(squirtStr)
 assert(parsed, "Failed to parse Squirt string: " .. tostring(err))
 assert(parsed.name == "Deebs, Tyri and Puzzle")
 assert(parsed.targets[1] == 79179)
+
+-- Real live Xu-Fu string: Mighty Minions of Maldraxxus (NPC 5969 base-32 = 173257, 3 pets + full notes + script)
+local maldStr = "Mighty Minions of Maldraxxus:5969:21201SB:12202KT:122014D:N:Strategy added by Faymos#1176\\nBased on strategy added by DragonsAfterDark, substituted Court Scribe for Lesser Voidwalker\\n\\nTurn 1: Curse of Doom\\nTurn 2: Consume Magic\\nTurn 3+: Shadow Shock until Bloog dies\\nBone Crusher comes in\\nTurn 1+: Shadow Shock until Court Scribe dies\\nBring in your Microbot XD\\nTurn 1: Supercharge\\nTurn 2: Ion Cannon\\nChipper comes in\\nTurn 1: Recover\\nTurn 2: Recover\\nTurn 3: Swap to your Nexus Whelpling\\nTurn 4: Arcane Storm\\nTurns 5-7: Mana Surge\\nIf your Microbot XD is swapped in:\\nTurn 1: Alert!\\nTurn 2: Supercharge\\nTurn 3: Ion Cannon\\n\\n-----BEGIN PET BATTLE SCRIPT-----\\nif [self(#1).active]\\nuse(Curse of Doom:218) [self.round==1]\\nuse(Consume Magic:1231) [self.round==2]\\nuse(Shadow Shock:422)\\nendif\\n\\nif [enemy(#2).active]\\nchange(#2) [self(#1).dead]\\nuse(Supercharge:208)\\nuse(Ion Cannon:209)\\nendif\\n\\nif [!self(#3).played]\\nchange(#3)\\nendif\\n\\nuse(Arcane Storm:589)\\nuse(Mana Surge:489)\\nuse(Tail Sweep:122)\\n\\nif [enemy(Chipper:2982).ability(Lift-Off:170).usable]\\nuse(Supercharge:208)\\nendif\\n\\nif [self(#2).aura(Supercharged:207).exists]\\nuse(Ion Cannon:209)\\nendif\\n\\nuse(Alert!:1585)\\n-----END PET BATTLE SCRIPT-----"
+local mald, maldErr = ns.Codec:ParseTeamString(maldStr)
+assert(mald, "Failed to parse Maldraxxus Xu-Fu string: " .. tostring(maldErr))
+assert(mald.name == "Mighty Minions of Maldraxxus")
+assert(mald.targets[1] == 173257, "Base-32 NPC 5969 must decode to 173257, got " .. tostring(mald.targets[1]))
+assert(mald.pets[1].speciesID == 1931 and mald.pets[1].abilities[1] == 2 and mald.pets[1].abilities[2] == 1 and mald.pets[1].abilities[3] == 2)
+assert(mald.pets[2].speciesID == 2717 and mald.pets[2].abilities[1] == 1 and mald.pets[2].abilities[2] == 2 and mald.pets[2].abilities[3] == 2)
+assert(mald.pets[3].speciesID == 1165 and mald.pets[3].abilities[1] == 1 and mald.pets[3].abilities[2] == 2 and mald.pets[3].abilities[3] == 2)
+assert(mald.notes:find("Turn 1: Curse of Doom", 1, true) and not mald.notes:find("BEGIN PET BATTLE SCRIPT", 1, true))
+local maldAST, maldScriptErrs = ns.ScriptParser:Parse(mald.script)
+assert(#maldScriptErrs == 0 and #maldAST >= 8, "Maldraxxus script failed parse: " .. tostring(maldScriptErrs[1] and maldScriptErrs[1].message))
 assert(parsed.pets[1].speciesID == 1563 and parsed.pets[1].breedID == 5)
 assert(parsed.pets[1].abilities[1] == 2 and parsed.pets[1].abilities[2] == 1 and parsed.pets[1].abilities[3] == 1)
 assert(parsed.pets[2].speciesID == 1523 and parsed.pets[2].breedID == 5)
@@ -698,9 +718,12 @@ local zp = ns.ZoneTracker:GetZoneProgress(37, "Elwynn Forest")
 assert(zp.total == 3 and zp.missing == 1 and zp.upgradeable == 1 and zp.rareCount == 1)
 assert(zp.pets[1].speciesID == 847 and zp.pets[1].condition:find("Rain", 1, true))
 
--- BattleHUD renders both script bar and enemy tracker with alerts
+-- BattleHUD renders script bar, enemy tracker with alerts, AND auto-opens Battle Strategy Notes Card!
 ns.BattleHUD:Refresh()
 assert(ns.BattleHUD.scriptBar:IsShown() and ns.BattleHUD.enemyBar:IsShown())
+assert(ns.BattleHUD.notesPopup and ns.BattleHUD.notesPopup:IsShown())
+assert(ns.BattleHUD.notesPopup.TitleContainer.TitleText:GetText() == "Deebs, Tyri and Puzzle")
+assert(ns.BattleHUD.notesPopup.noteFs:GetText():find("Keep leveling pet safe!", 1, true))
 assert(ns.BattleHUD.enemyBar.alertLine:GetText():find("NEW: Goldfish", 1, true))
 assert(ns.BattleHUD.enemyBar.alertLine:GetText():find("UPGRADE: Elwynn Lamb", 1, true))
 -- Cooldown text shown on Whirlpool (cd=2)

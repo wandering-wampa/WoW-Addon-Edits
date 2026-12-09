@@ -111,20 +111,44 @@ function BattleHUD:EnsureFrames()
     end
     self.enemyBar = enemyBar
 
-    -- 3. Optional battle Notes popup
+    -- 3. Automatic Battle Strategy Notes Card (Rematch-style native Retail panel)
     local pop = CreateFrame("Frame", "CritterDeckBattleNotes", parent, "PortraitFrameTemplate")
     ns.Style.ApplyNoPortrait(pop, "Team Strategy Notes")
-    pop:SetSize(320, 220)
-    pop:SetPoint("RIGHT", bar, "LEFT", -10, 40)
-    pop:SetFrameStrata("DIALOG")
+    pop:SetSize(330, 260)
+    local settings = ns.GetDB().settings
+    if settings.battleNotesPos and settings.battleNotesPos.x and settings.battleNotesPos.y then
+        pop:SetPoint("TOPLEFT", UIParent, "TOPLEFT", settings.battleNotesPos.x, settings.battleNotesPos.y)
+    else
+        pop:SetPoint("LEFT", UIParent, "LEFT", 24, 40)
+    end
+    pop:SetFrameStrata("HIGH")
+    pop:SetClampedToScreen(true)
+    pop:SetMovable(true)
+    pop:EnableMouse(true)
+    pop:RegisterForDrag("LeftButton")
+    pop:SetScript("OnDragStart", pop.StartMoving)
+    pop:SetScript("OnDragStop", function(frame)
+        frame:StopMovingOrSizing()
+        local left, top = frame:GetLeft(), frame:GetTop()
+        if left and top and UIParent.GetHeight then
+            ns.GetDB().settings.battleNotesPos = { x = left, y = top - UIParent:GetHeight() / (frame:GetScale() or 1) }
+        end
+    end)
+    if pop.CloseButton then
+        pop.CloseButton:HookScript("OnClick", function()
+            BattleHUD._notesHiddenThisBattle = true
+        end)
+    end
     pop:Hide()
-    local inset = ns.Style.CreateInset(pop, nil, true)
+
+    local inset = ns.Style.CreateInset(pop, nil, false)
+    if inset.Bg then inset.Bg:SetVertexColor(0.65, 0.65, 0.65, 1) end
     inset:SetPoint("TOPLEFT", 10, -28)
     inset:SetPoint("BOTTOMRIGHT", -10, 10)
     local scroll, child = ns.Style.CreateSlimScroll(inset, "CritterDeckBattleNotesScroll")
-    local noteFs = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    noteFs:SetPoint("TOPLEFT", 2, -2)
-    noteFs:SetWidth(264)
+    local noteFs = child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    noteFs:SetPoint("TOPLEFT", 4, -4)
+    noteFs:SetWidth(274)
     noteFs:SetJustifyH("LEFT")
     noteFs:SetWordWrap(true)
     pop.noteFs = noteFs
@@ -133,18 +157,34 @@ function BattleHUD:EnsureFrames()
     self.notesPopup = pop
 end
 
-function BattleHUD:ToggleNotesPopup()
+function BattleHUD:RefreshNotesCard(forceShow)
     self:EnsureFrames()
     local pop = self.notesPopup
-    if pop:IsShown() then
-        pop:Hide()
-        return
-    end
     local team = ns.TeamManager and ns.TeamManager:GetActiveTeam()
-    local text = (team and team.notes and team.notes ~= "") and team.notes or "No strategy notes for the active team."
-    pop.noteFs:SetText(text)
-    pop.content:SetHeight(math.max(120, (pop.noteFs:GetStringHeight() or 80) + 16))
+    local notes = team and ns.Trim(team.notes or "") or ""
+    if not forceShow then
+        if not ns.GetDB().settings.showBattleNotes or self._notesHiddenThisBattle or notes == "" then
+            pop:Hide()
+            return
+        end
+    end
+    if pop.TitleContainer and pop.TitleContainer.TitleText then
+        pop.TitleContainer.TitleText:SetText((team and team.name and team.name ~= "") and team.name or "Team Strategy Notes")
+    end
+    pop.noteFs:SetText(notes ~= "" and notes or "No strategy notes for the active team.")
+    pop.content:SetHeight(math.max(160, (pop.noteFs:GetStringHeight() or 100) + 20))
     pop:Show()
+end
+
+function BattleHUD:ToggleNotesPopup()
+    self:EnsureFrames()
+    if self.notesPopup:IsShown() then
+        self._notesHiddenThisBattle = true
+        self.notesPopup:Hide()
+    else
+        self._notesHiddenThisBattle = false
+        self:RefreshNotesCard(true)
+    end
 end
 
 function BattleHUD:RefreshEnemyTracker()
@@ -249,6 +289,7 @@ end
 function BattleHUD:Refresh()
     local inBattle = C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() or false
     if not inBattle then
+        self._notesHiddenThisBattle = false
         if self.scriptBar then self.scriptBar:Hide() end
         if self.enemyBar then self.enemyBar:Hide() end
         if self.notesPopup then self.notesPopup:Hide() end
@@ -273,6 +314,7 @@ function BattleHUD:Refresh()
         self.scriptBar:Hide()
     end
 
+    self:RefreshNotesCard(false)
     self:RefreshEnemyTracker()
 end
 

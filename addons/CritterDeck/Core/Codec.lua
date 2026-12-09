@@ -150,7 +150,7 @@ function Codec:EncodePetTag(slot)
     return string.format("%d%d%d%s%s", a1, a2, a3, breedChar, ns.Base32Encode(slot.speciesID))
 end
 
-local function DecodeNPCField(field)
+local function DecodeNPCField(field, isV5)
     field = ns.Trim(field or "")
     if field == "" or field == "0" then return {} end
     local targets = {}
@@ -158,7 +158,9 @@ local function DecodeNPCField(field)
         part = ns.Trim(part)
         if part ~= "" then
             local n
-            if part:match("^%d+$") then
+            if isV5 then
+                n = ns.Base32Decode(part:upper())
+            elseif part:match("^%d+$") then
                 n = tonumber(part)
             else
                 n = ns.Base32Decode(part:upper())
@@ -204,7 +206,7 @@ function Codec:ParseTeamString(raw)
     local teamName = ns.Trim(fields[1])
     if teamName == "" then teamName = "Imported Team" end
 
-    local targets = DecodeNPCField(fields[2])
+    local rawPetTokens = {}
     local pets = {}
     local fieldIdx = 3
     for slot = 1, 3 do
@@ -216,8 +218,19 @@ function Codec:ParseTeamString(raw)
         else
             fieldIdx = fieldIdx + 1
         end
+        rawPetTokens[slot] = tok
         pets[slot] = self:DecodePetTag(tok)
     end
+
+    -- Detect Rematch v5 (base-32 pet tags / ZL / ZI / ZR) vs v4 (decimal CSV "species,a1,a2,a3")
+    local isV5 = true
+    for slot = 1, 3 do
+        if rawPetTokens[slot]:find(",", 1, true) then
+            isV5 = false
+            break
+        end
+    end
+    local targets = DecodeNPCField(fields[2], isV5)
 
     local preferences = {}
     local notesParts = {}
@@ -247,7 +260,7 @@ function Codec:ParseTeamString(raw)
             end
             break
         elseif tag == "T" and fields[fieldIdx + 1] then
-            for _, tid in ipairs(DecodeNPCField(fields[fieldIdx + 1])) do
+            for _, tid in ipairs(DecodeNPCField(fields[fieldIdx + 1], isV5)) do
                 targets[#targets + 1] = tid
             end
             fieldIdx = fieldIdx + 2
@@ -332,7 +345,7 @@ function Codec:ExportTeam(team, includeScript)
     local targetPart = ""
     if team.targets and #team.targets > 0 then
         local enc = {}
-        for _, id in ipairs(team.targets) do enc[#enc + 1] = tostring(id) end
+        for _, id in ipairs(team.targets) do enc[#enc + 1] = ns.Base32Encode(id) end
         targetPart = table.concat(enc, ",")
     end
 
