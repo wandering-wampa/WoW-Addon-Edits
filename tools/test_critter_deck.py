@@ -193,12 +193,16 @@ function baseMethods:GetWidth() return self.width or 300 end
 function baseMethods:GetHeight() return self.height or 200 end
 function baseMethods:GetLeft() return 100 end
 function baseMethods:GetTop() return 800 end
-function baseMethods:GetScale() return 1 end
+function baseMethods:SetScale(s) self.scale = s end
+function baseMethods:GetScale() return self.scale or 1 end
 function baseMethods:GetEffectiveScale() return mapScale end
 function baseMethods:GetCenter() return 100, 200 end
 function baseMethods:SetFrameLevel(l) self.frameLevel = l end
 function baseMethods:GetFrameLevel() return self.frameLevel or 1 end
 function baseMethods:SetFrameStrata(s) self.strata = s end
+function baseMethods:GetFrameStrata() return self.strata or "MEDIUM" end
+function baseMethods:SetNormalTexture(t) self.normalTexture = t end
+function baseMethods:SetPushedTexture(t) self.pushedTexture = t end
 function baseMethods:SetText(t) self.text = tostring(t or "") end
 function baseMethods:GetText() return self.text or "" end
 function baseMethods:SetTextColor(r,g,b) self.textColor = {r,g,b} end
@@ -738,9 +742,11 @@ local stepped5 = ns.ScriptEngine:ExecuteNextStep(complexScript)
 assert(stepped5 and battleActions[5][1] == "catch")
 
 -- 7. PetTracker Wild Alerts, Enemy Cooldowns, Zone Progress Tracker & World Map Pins
--- Sightings were auto-recorded on PET_BATTLE_OPENING_START at (0.42, 0.61) on map 37
+-- Sightings were auto-recorded on PET_BATTLE_OPENING_START at (0.42, 0.61) on map 37 (merged with curated Elwynn Forest pins)
 local sightings = ns.ZoneTracker:GetMapSightings(37)
-assert(#sightings == 2, "Expected 2 wild enemy species sightings recorded on map 37")
+local recordedCount = #(CritterDeckDB.spawns[37] or {})
+assert(recordedCount == 2, "Expected 2 wild enemy species sightings recorded on map 37")
+assert(#sightings >= recordedCount + 20, "Expected curated Elwynn Forest wild spawns merged with recorded sightings")
 -- Deduplication check for nearby sighting
 assert(not ns.ZoneTracker:RecordSighting(847, 37, 0.425, 0.615))
 assert(ns.ZoneTracker:RecordSighting(847, 37, 0.75, 0.25))
@@ -822,25 +828,34 @@ assert(ns.WorldMapPins.mapButton.countText:GetText() == "2") -- 1 Missing + 1 Up
 -- Click canvas button to toggle in-map Zone Wild Pets overlay
 ns.WorldMapPins.mapButton.scripts.OnClick(ns.WorldMapPins.mapButton, "LeftButton")
 assert(ns.WorldMapPins.overlay and ns.WorldMapPins.overlay:IsShown())
+assert(ns.WorldMapPins.overlay:GetParent() == WorldMapFrame and ns.WorldMapPins.overlay:GetFrameStrata() == "DIALOG",
+    "Map overlay must sit on WorldMapFrame DIALOG strata so it never clips under map chrome")
 assert(ns.WorldMapPins.overlay:GetHeight() < 220, "Map overlay should content-fit tightly to small zones")
 ns.WorldMapPins.overlay.collapseBtn.scripts.OnClick()
 assert(ns.WorldMapPins.overlay:GetHeight() == 24 and not ns.WorldMapPins.overlay.scroll:IsShown())
 ns.WorldMapPins.overlay.collapseBtn.scripts.OnClick()
 assert(ns.WorldMapPins.overlay.scroll:IsShown())
 assert(#ns.WorldMapPins:GetTamerPOIsForMap(37) >= 1, "Elwynn Forest (37) must have DB2 pet tamer POI")
-assert(#ns.WorldMapPins:GetPinsForMap(37) == 3 + #ns.WorldMapPins:GetTamerPOIsForMap(37)) -- upgrades filter + DB2 tamers
+assert(ns.WorldMapPins.pins[1] and ns.WorldMapPins.pins[1]:GetFrameLevel() >= 2100,
+    "Map pins must render at PIN_FRAME_LEVEL_PET_TAMER (>=2100) above map detail tiles")
+local upgCount = #ns.WorldMapPins:GetPinsForMap(37)
+assert(upgCount >= 3 + #ns.WorldMapPins:GetTamerPOIsForMap(37))
 assert(ns.WorldMapPins:CycleFilter() == "missing")
-assert(#ns.WorldMapPins:GetPinsForMap(37) == 2 + #ns.WorldMapPins:GetTamerPOIsForMap(37)) -- missing filter + DB2 tamers
+local missCount = #ns.WorldMapPins:GetPinsForMap(37)
+assert(missCount < upgCount and missCount >= 2 + #ns.WorldMapPins:GetTamerPOIsForMap(37))
 assert(ns.WorldMapPins:SetWaypointForSpecies(37, 847) and userPin.map == 37 and superTracked == true)
 -- Mouseover wild pet auto-recording
+local beforeMouseover = #ns.ZoneTracker:GetMapSightings(37)
 function UnitIsWildBattlePet(u) return u == "mouseover" end
 function UnitBattlePetSpeciesID(u) return u == "mouseover" and 401 or nil end
 C_Map.GetPlayerMapPosition = function() return { x = 0.22, y = 0.33 } end
 fireEvent("UPDATE_MOUSEOVER_UNIT")
-assert(#ns.ZoneTracker:GetMapSightings(37) == 4)
--- Curated MIT WildSpawnData decoding: Maldraxxus (1536) has pre-populated pins, Storm Peaks (120) has pet battle level & Arctic Fox Kit (558) snow note
+assert(#ns.ZoneTracker:GetMapSightings(37) == beforeMouseover + 1)
+-- Curated WildSpawnData decoding: Maldraxxus (1536), Storm Peaks (120) Arctic Hare (641), zone pet level & Arctic Fox Kit (558) snow note
 local maldPins = ns.ZoneTracker:GetMapSightings(1536)
 assert(#maldPins >= 6, "Maldraxxus (1536) must decode curated wild spawn pins from WildSpawnData")
+local spPins = ns.ZoneTracker:GetMapSightings(120)
+assert(#spPins >= 3, "Storm Peaks (120) must have pre-populated TDB1210 wild spawn pins")
 assert(ns.ZoneTracker:GetZonePetLevel(120) == 22, "Storm Peaks (120) should have pet battle level 22")
 assert(ns.ZoneTracker:GetSpawnNote(558):lower():find("snow", 1, true), "Arctic Fox Kit (558) should include weather spawn note")
 -- Clicking an already-owned Rare pet in the overlay must STILL show its pins even under 'upgrades' filter

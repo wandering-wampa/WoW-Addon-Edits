@@ -248,11 +248,14 @@ end
 
 function WorldMapPins:CreateMapOverlay(canvasContainer)
     if self.overlay then return self.overlay end
-    local panel = ns.Style.CreateInset(canvasContainer, nil, true)
+    -- Parent to WorldMapFrame on DIALOG strata so the panel NEVER clips beneath
+    -- Blizzard's BorderFrame or Leatrix Maps' header bar when dragged.
+    local host = _G.WorldMapFrame or canvasContainer
+    local panel = ns.Style.CreateInset(host, nil, true)
     panel:SetSize(236, 180)
-    panel:SetPoint("TOPLEFT", canvasContainer, "TOPLEFT", 12, -40)
-    panel:SetFrameStrata("HIGH")
-    panel:SetFrameLevel((canvasContainer:GetFrameLevel() or 1) + 40)
+    panel:SetPoint("TOPLEFT", canvasContainer, "TOPLEFT", 12, -12)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetFrameLevel(100)
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
     panel:EnableMouse(true)
@@ -277,10 +280,12 @@ function WorldMapPins:CreateMapOverlay(canvasContainer)
     end)
     panel.closeBtn = close
 
-    local collapse = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    collapse:SetSize(20, 18)
+    local collapse = CreateFrame("Button", nil, panel)
+    collapse:SetSize(16, 16)
     collapse:SetPoint("RIGHT", close, "LEFT", -2, 0)
-    collapse:SetText("-")
+    collapse:SetNormalTexture("Interface\\Buttons\\UI-MinusButton-Up")
+    collapse:SetPushedTexture("Interface\\Buttons\\UI-MinusButton-Down")
+    collapse:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
     collapse:SetScript("OnClick", function()
         WorldMapPins:ToggleMapOverlayCollapsed()
     end)
@@ -339,7 +344,15 @@ function WorldMapPins:RefreshOverlay()
         baseTitle = string.format("%s (Lvl %d)", baseTitle, prog.petLevel)
     end
     panel.title:SetText(collapsed and string.format("%s (%d/%d)", baseTitle, prog.rareCount, prog.total) or baseTitle)
-    if panel.collapseBtn then panel.collapseBtn:SetText(collapsed and "+" or "-") end
+    if panel.collapseBtn then
+        if collapsed then
+            panel.collapseBtn:SetNormalTexture("Interface\\Buttons\\UI-PlusButton-Up")
+            panel.collapseBtn:SetPushedTexture("Interface\\Buttons\\UI-PlusButton-Down")
+        else
+            panel.collapseBtn:SetNormalTexture("Interface\\Buttons\\UI-MinusButton-Up")
+            panel.collapseBtn:SetPushedTexture("Interface\\Buttons\\UI-MinusButton-Down")
+        end
+    end
     panel.searchBox:SetShown(not collapsed)
     panel.progressBar:SetShown(not collapsed)
     panel.scroll:SetShown(not collapsed)
@@ -523,12 +536,43 @@ function WorldMapPins:Install()
     self.mapButton = btn
     self:CreateMapOverlay(container)
 
-    -- Register clean-room MapCanvasDataProvider on WorldMapFrame
+    -- Register clean-room MapCanvasDataProvider on WorldMapFrame using Blizzard's
+    -- native PIN_FRAME_LEVEL_PET_TAMER frame level, inverse canvas scaling, and ApplyPinPosition.
     if wm.AddDataProvider and type(CreateFromMixins) == "function" and _G.MapCanvasDataProviderMixin then
         local provider = CreateFromMixins(_G.MapCanvasDataProviderMixin)
 
+        local function ApplyPinLayout(map, canvas, pin)
+            local canvasScale = (map.GetCanvasScale and map:GetCanvasScale()) or 1
+            if not canvasScale or canvasScale <= 0 then canvasScale = 1 end
+            local globalScale = (map.GetGlobalPinScale and map:GetGlobalPinScale()) or 1
+            local invScale = (1 / canvasScale) * globalScale
+            if pin.SetScale then pin:SetScale(invScale) end
+            -- Exact Blizzard MapCanvasMixin:ApplyPinPosition formula (Blizzard_MapCanvas.lua L746)
+            local cw = canvas:GetWidth() or 1000
+            local ch = canvas:GetHeight() or 668
+            if cw <= 0 then cw = 1000 end
+            if ch <= 0 then ch = 668 end
+            pin:ClearAllPoints()
+            pin:SetPoint("CENTER", canvas, "TOPLEFT", (cw * pin.x) / invScale, -(ch * pin.y) / invScale)
+        end
+
         function provider:RemoveAllData()
             for _, p in ipairs(WorldMapPins.pins) do p:Hide() end
+        end
+
+        function provider:OnCanvasScaleChanged()
+            local map = self:GetMap()
+            if not map then return end
+            local canvas = map.GetCanvas and map:GetCanvas() or map
+            for _, p in ipairs(WorldMapPins.pins) do
+                if p:IsShown() and p.x and p.y then
+                    ApplyPinLayout(map, canvas, p)
+                end
+            end
+        end
+
+        function provider:OnCanvasSizeChanged()
+            self:OnCanvasScaleChanged()
         end
 
         function provider:RefreshAllData()
@@ -537,9 +581,17 @@ function WorldMapPins:Install()
             if not map or not map.GetMapID then return end
             local mapID = map:GetMapID()
             if not mapID then return end
+            -- Clear previous zone's highlighted pet selection when navigating to a new map
+            if WorldMapPins.lastMapID and WorldMapPins.lastMapID ~= mapID then
+                WorldMapPins.highlightSpeciesID = nil
+                WorldMapPins.statusMsg = ""
+            end
+            WorldMapPins.lastMapID = mapID
+
             local canvas = map.GetCanvas and map:GetCanvas() or map
-            local cw = canvas:GetWidth() or 1000
-            local ch = canvas:GetHeight() or 668
+            local mgr = map.GetPinFrameLevelsManager and map:GetPinFrameLevelsManager() or nil
+            local baseLevel = (mgr and mgr.GetValidFrameLevel and mgr:GetValidFrameLevel("PIN_FRAME_LEVEL_PET_TAMER"))
+                or math.max(2200, (canvas:GetFrameLevel() or 1) + 2100)
             local entries = WorldMapPins:GetPinsForMap(mapID)
 
             for i, entry in ipairs(entries) do
@@ -547,7 +599,6 @@ function WorldMapPins:Install()
                 if not pin then
                     pin = CreateFrame("Button", nil, canvas)
                     pin:SetSize(20, 20)
-                    pin:SetFrameLevel((canvas:GetFrameLevel() or 1) + 30)
                     local iconTex = pin:CreateTexture(nil, "ARTWORK")
                     iconTex:SetSize(16, 16)
                     iconTex:SetPoint("CENTER")
@@ -601,6 +652,8 @@ function WorldMapPins:Install()
                 pin.speciesID = entry.speciesID
                 pin.x = entry.x
                 pin.y = entry.y
+                local isSelected = entry.kind == "wild" and WorldMapPins.highlightSpeciesID and WorldMapPins.highlightSpeciesID == entry.speciesID
+                pin:SetFrameLevel(isSelected and (baseLevel + 300) or baseLevel)
                 if entry.kind == "tamer" then
                     pin:SetSize(22, 22)
                     pin.icon:SetSize(18, 18)
@@ -612,7 +665,6 @@ function WorldMapPins:Install()
                     pin.icon:SetTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
                     pin.ring:SetVertexColor(0.35, 0.9, 0.45, 1)
                 else
-                    local isSelected = WorldMapPins.highlightSpeciesID and WorldMapPins.highlightSpeciesID == entry.speciesID
                     pin:SetSize(isSelected and 24 or 18, isSelected and 24 or 18)
                     pin.icon:SetSize(isSelected and 19 or 14, isSelected and 19 or 14)
                     local info = ns.PetCache:GetSpeciesInfo(entry.speciesID)
@@ -628,8 +680,7 @@ function WorldMapPins:Install()
                         pin.ring:SetVertexColor(0.65, 0.65, 0.65, 0.9)
                     end
                 end
-                pin:ClearAllPoints()
-                pin:SetPoint("CENTER", canvas, "TOPLEFT", entry.x * cw, -entry.y * ch)
+                ApplyPinLayout(map, canvas, pin)
                 pin:Show()
             end
             WorldMapPins:RefreshOverlay()

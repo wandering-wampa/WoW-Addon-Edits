@@ -73,7 +73,7 @@ python tools/build_spawn_data.py
 What these scripts do:
 * `build_breed_data.py`: Downloads Blizzard's public DB2 CSVs (`BattlePetBreedState`, `BattlePetBreedQuality`, `BattlePetSpeciesState`, `BattlePetSpecies`) from `https://wago.tools/db2/` and rebuilds `addons/CritterDeck/Data/BreedData.lua`.
 * `build_poi_data.py`: Downloads Blizzard's public `AreaPOI`, `UiMap`, and `UiMapAssignment` DB2s from `https://wago.tools/db2/` and rebuilds `addons/CritterDeck/Data/TamerPOIData.lua` (Pet Tamer and Stable Master pins & regional trainer directory).
-* `build_spawn_data.py`: Combines Blizzard's `BattlePetSpecies.db2` with curated wild pet spawn coordinates, weather/location notes, and zone pet battle levels from MIT-licensed **AllTheThings** (`ATTWoWAddon/AllTheThings`) into compact base-36 `addons/CritterDeck/Data/WildSpawnData.lua`.
+* `build_spawn_data.py`: Combines Blizzard's `BattlePetSpecies`, `UiMap`, and `UiMapAssignment` DB2s with curated wild pet spawn coordinates, weather/location notes, and zone pet battle levels from MIT-licensed **AllTheThings** (`ATTWoWAddon/AllTheThings`), plus optional `--tdb <world.sql>` projection from GPL-2.0 **TrinityCore TDB** world spawns into compact base-36 `addons/CritterDeck/Data/WildSpawnData.lua`.
 * Inspect `git diff addons/CritterDeck/Data/`, run `tools/test_critter_deck.py`, and commit the refreshed tables.
 
 ### 3. Running Automated Tests & Building ZIPs
@@ -171,4 +171,4 @@ Visual hierarchy, proportions, and controls follow `docs/retail-ui-style.md` and
 ## Authorship & Attribution
 
 Original clean-room addon created by `wandering-wampa`.
-Curated wild pet spawn coordinates, weather/location notes, and zone pet battle levels in `Data/WildSpawnData.lua` are compiled from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT License, Copyright (c) 2026 AllTheThings WoW Addon) and Blizzard `BattlePetSpecies.db2` metadata.
+Wild pet spawn coordinates, weather/location notes, and zone pet battle levels in `Data/WildSpawnData.lua` are compiled from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT License, Copyright (c) 2026 AllTheThings WoW Addon), [TrinityCore TDB](https://github.com/TrinityCore/TrinityCore) (GNU GPL v2), and Blizzard DB2 metadata.
