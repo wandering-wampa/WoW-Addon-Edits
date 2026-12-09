@@ -16,7 +16,7 @@ local PetListPanel = {
 }
 ns.PetListPanel = PetListPanel
 
-local ROW_HEIGHT = 38
+local ROW_HEIGHT = 42
 
 local function SetupFilterDropdown(dropdown)
     -- Style guide contract: WowStyle1FilterDropdownTemplate uses SetText only (never SetDefaultText/OverrideText).
@@ -118,40 +118,50 @@ local function AcquireRow(parent, idx)
     ns.Style.AttachRowSeparator(row)
 
     local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(30, 30)
+    icon:SetSize(34, 34)
     icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon = icon
 
+    -- Blizzard PetJournal family embossing watermark (exact TexCoords from Blizzard_PetCollection.xml)
+    local typeEmboss = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    typeEmboss:SetSize(82, 39)
+    typeEmboss:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -1, 1)
+    if typeEmboss.SetTexCoord then
+        typeEmboss:SetTexCoord(0.00781250, 0.71093750, 0.74609375, 0.91796875)
+    end
+    typeEmboss:SetAlpha(0.45)
+    row.typeEmboss = typeEmboss
+
     local iconBorder = row:CreateTexture(nil, "OVERLAY")
-    iconBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
-    iconBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-    if iconBorder.SetAtlas then iconBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+    iconBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+    iconBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
+    iconBorder:SetTexture("Interface\\Common\\WhiteIconFrame")
     row.iconBorder = iconBorder
 
     local lvlBg = row:CreateTexture(nil, "OVERLAY", nil, 1)
-    lvlBg:SetSize(16, 16)
-    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 3, -3)
-    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", false) end
+    lvlBg:SetSize(21, 21)
+    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -3)
+    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", true) end
     row.lvlBg = lvlBg
 
     local lvl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lvl:SetPoint("CENTER", lvlBg, "CENTER", 0, 0)
+    lvl:SetPoint("CENTER", lvlBg, "CENTER", 1, -1)
     row.lvl = lvl
 
-    local name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 6, -1)
-    name:SetPoint("RIGHT", row, "RIGHT", -38, 0)
+    local name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -2)
+    name:SetPoint("RIGHT", row, "RIGHT", -40, 0)
     name:SetJustifyH("LEFT")
     row.name = name
 
     local sub = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -1)
-    sub:SetPoint("RIGHT", row, "RIGHT", -38, 0)
+    sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
+    sub:SetPoint("RIGHT", row, "RIGHT", -40, 0)
     sub:SetJustifyH("LEFT")
     row.sub = sub
 
-    local breed = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    breed:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    local breed = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    breed:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     breed:SetJustifyH("RIGHT")
     row.breed = breed
 
@@ -253,15 +263,27 @@ function PetListPanel:Refresh()
         row.icon:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         row.lvl:SetText(pet.isOwned and tostring(pet.level or 1) or "")
         if row.lvlBg then row.lvlBg:SetShown(pet.isOwned) end
+        local typeInfo = ns.PET_TYPES[pet.petType or 1]
+        if row.typeEmboss and typeInfo and typeInfo.icon then
+            row.typeEmboss:SetTexture(typeInfo.icon)
+            row.typeEmboss:SetAlpha(pet.isOwned and 0.48 or 0.20)
+            row.typeEmboss:Show()
+        elseif row.typeEmboss then
+            row.typeEmboss:Hide()
+        end
         if pet.isOwned then
+            local rar = ns.RARITY_COLORS[pet.rarity or 2]
+            if row.iconBorder and rar then
+                row.iconBorder:SetVertexColor(rar.r, rar.g, rar.b, 1)
+                row.iconBorder:Show()
+            end
             row.name:SetText(pet.name)
             row.name:SetTextColor(1, 1, 1)
-            local rar = ns.RARITY_COLORS[pet.rarity or 2]
-            local typeInfo = ns.PET_TYPES[pet.petType or 1]
             row.sub:SetText(ns.ColorText(rar and rar.name or "", rar and rar.hex or "ffffffff") ..
                 "  " .. (typeInfo and typeInfo.name or ""))
             row.breed:SetText(pet.breedCode or "")
         else
+            if row.iconBorder then row.iconBorder:Hide() end
             row.name:SetText(pet.speciesName or pet.name)
             row.name:SetTextColor(0.55, 0.55, 0.55)
             row.sub:SetText("|cff777777Not collected|r")

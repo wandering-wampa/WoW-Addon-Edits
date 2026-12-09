@@ -176,7 +176,7 @@ function Style.CreatePetHealthBar(parent, width)
     if heart.SetTexCoord then heart:SetTexCoord(0.5, 1.0, 0.5, 1.0) end
     holder.heart = heart
 
-    local valText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local valText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     valText:SetPoint("LEFT", heart, "RIGHT", 4, 0)
     valText:SetJustifyH("LEFT")
     holder.text = valText
@@ -315,7 +315,7 @@ function Style.CreateTabButton(parent, label, width, height)
     activeBar:Hide()
     btn.activeBar = activeBar
 
-    local fs = btn:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local fs = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(label)
     btn.label = fs

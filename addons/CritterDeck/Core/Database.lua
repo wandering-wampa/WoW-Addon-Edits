@@ -12,6 +12,7 @@ local DEFAULT_SETTINGS = {
     zoneTrackerCollapsed = false,
     zoneTrackerPos = nil,
     mapPinFilter = "upgrades", -- "all" | "upgrades" | "missing" | "off"
+    showMapOverlay = false,
     showBattleHUD = true,
     showEnemyTracker = true,
     showUpgradeAlerts = true,

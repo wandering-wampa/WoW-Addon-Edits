@@ -4,7 +4,7 @@ local ZoneFrame = {
 }
 ns.ZoneTrackerFrame = ZoneFrame
 
-local ROW_HEIGHT = 22
+local ROW_HEIGHT = 26
 
 local function AcquireRow(parent, idx)
     local row = ZoneFrame.rows[idx]
@@ -12,15 +12,16 @@ local function AcquireRow(parent, idx)
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
     ns.Style.AttachExclusiveHighlights(row)
+    ns.Style.AttachRowSeparator(row)
 
     local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(16, 16)
+    icon:SetSize(20, 20)
     icon:SetPoint("LEFT", 4, 0)
     row.icon = icon
 
-    local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", icon, "RIGHT", 5, 0)
-    label:SetPoint("RIGHT", row, "RIGHT", -56, 0)
+    local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    label:SetPoint("RIGHT", row, "RIGHT", -62, 0)
     label:SetJustifyH("LEFT")
     row.label = label
 

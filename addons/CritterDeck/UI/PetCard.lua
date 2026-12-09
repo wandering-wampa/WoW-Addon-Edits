@@ -23,25 +23,25 @@ function PetCard:Create(parent)
     if iconBorder.SetAtlas then iconBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
     self.iconBorder = iconBorder
 
-    local nameText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
+    local nameText = child:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, 0)
     nameText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     nameText:SetJustifyH("LEFT")
     self.nameText = nameText
 
-    local metaText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local metaText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     metaText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -3)
     metaText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     metaText:SetJustifyH("LEFT")
     self.metaText = metaText
 
-    local statsText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local statsText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     statsText:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -8)
     statsText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     statsText:SetJustifyH("LEFT")
     self.statsText = statsText
 
-    local abilitiesHeader = child:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local abilitiesHeader = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     abilitiesHeader:SetPoint("TOPLEFT", statsText, "BOTTOMLEFT", 0, -8)
     abilitiesHeader:SetText("Abilities")
     self.abilitiesHeader = abilitiesHeader
@@ -51,16 +51,16 @@ function PetCard:Create(parent)
         local col = (i - 1) % 3
         local row = math.floor((i - 1) / 3)
         local ab = CreateFrame("Button", nil, child)
-        ab:SetSize(116, 20)
-        ab:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", col * 120, -4 - row * 22)
+        ab:SetSize(122, 22)
+        ab:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", col * 124, -4 - row * 24)
 
         local aIcon = ab:CreateTexture(nil, "ARTWORK")
-        aIcon:SetSize(16, 16)
+        aIcon:SetSize(18, 18)
         aIcon:SetPoint("LEFT", 0, 0)
         ab.icon = aIcon
 
-        local aName = ab:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        aName:SetPoint("LEFT", aIcon, "RIGHT", 4, 0)
+        local aName = ab:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        aName:SetPoint("LEFT", aIcon, "RIGHT", 5, 0)
         aName:SetPoint("RIGHT", ab, "RIGHT", -2, 0)
         aName:SetJustifyH("LEFT")
         ab.label = aName
@@ -77,14 +77,14 @@ function PetCard:Create(parent)
         self.abilityButtons[i] = ab
     end
 
-    local sourceText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    sourceText:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", 0, -54)
+    local sourceText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    sourceText:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", 0, -58)
     sourceText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     sourceText:SetJustifyH("LEFT")
     sourceText:SetWordWrap(true)
     self.sourceText = sourceText
 
-    local teamsText = child:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local teamsText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     teamsText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -8)
     teamsText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     teamsText:SetJustifyH("LEFT")

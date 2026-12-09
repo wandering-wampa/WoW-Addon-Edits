@@ -20,6 +20,22 @@ local function CreateSlotCard(parent, slotIndex)
     icon:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
     card.icon = icon
 
+    -- Subtle native pet-family embossing watermark behind the loadout card
+    local typeEmboss = card:CreateTexture(nil, "BACKGROUND", nil, -4)
+    typeEmboss:SetSize(82, 42)
+    typeEmboss:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -114, 3)
+    if typeEmboss.SetTexCoord then
+        typeEmboss:SetTexCoord(0.00781250, 0.71093750, 0.74609375, 0.91796875)
+    end
+    typeEmboss:SetAlpha(0.28)
+    card.typeEmboss = typeEmboss
+
+    local qualityBorder = card:CreateTexture(nil, "OVERLAY")
+    qualityBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+    qualityBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
+    qualityBorder:SetTexture("Interface\\Common\\WhiteIconFrame")
+    card.qualityBorder = qualityBorder
+
     local border = card:CreateTexture(nil, "OVERLAY")
     border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
@@ -33,18 +49,18 @@ local function CreateSlotCard(parent, slotIndex)
     deadTex:Hide()
     card.deadTex = deadTex
 
-    local lvlBg = card:CreateTexture(nil, "OVERLAY")
-    lvlBg:SetSize(18, 18)
-    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -4)
-    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", false) end
+    local lvlBg = card:CreateTexture(nil, "OVERLAY", nil, 1)
+    lvlBg:SetSize(21, 21)
+    lvlBg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5, -5)
+    if lvlBg.SetAtlas then lvlBg:SetAtlas("PetJournal-LevelBubble", true) end
     card.lvlBg = lvlBg
 
     local lvlText = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lvlText:SetPoint("CENTER", lvlBg, "CENTER", 0, 0)
+    lvlText:SetPoint("CENTER", lvlBg, "CENTER", 1, -1)
     card.lvlText = lvlText
 
     local nameText = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 2)
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 3)
     nameText:SetPoint("RIGHT", card, "RIGHT", -108, 0)
     nameText:SetJustifyH("LEFT")
     card.nameText = nameText
@@ -81,12 +97,12 @@ local function CreateSlotCard(parent, slotIndex)
         if aBorder.SetAtlas then aBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
 
         local badgeBg = ab:CreateTexture(nil, "OVERLAY", nil, 1)
-        badgeBg:SetSize(12, 12)
+        badgeBg:SetSize(13, 13)
         badgeBg:SetPoint("BOTTOMRIGHT", 0, 0)
-        badgeBg:SetColorTexture(0.04, 0.04, 0.05, 0.85)
+        badgeBg:SetColorTexture(0.04, 0.04, 0.05, 0.88)
         ab.badgeBg = badgeBg
 
-        local badge = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local badge = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         badge:SetPoint("CENTER", badgeBg, "CENTER", 0, 0)
         ab.badge = badge
 
@@ -178,6 +194,16 @@ function LoadoutPanel:Refresh()
             local rarityInfo = ns.RARITY_COLORS[pet.rarity or 2] or ns.RARITY_COLORS[2]
             local typeInfo = ns.PET_TYPES[pet.petType or 1]
             card.icon:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if card.qualityBorder then
+                card.qualityBorder:SetVertexColor(rarityInfo.r, rarityInfo.g, rarityInfo.b, 1)
+                card.qualityBorder:Show()
+            end
+            if card.typeEmboss and typeInfo and typeInfo.icon then
+                card.typeEmboss:SetTexture(typeInfo.icon)
+                card.typeEmboss:Show()
+            elseif card.typeEmboss then
+                card.typeEmboss:Hide()
+            end
             card.lvlText:SetText(tostring(pet.level or 1))
             card.lvlBg:Show()
             card.deadTex:SetShown((pet.health or 0) <= 0)
@@ -227,6 +253,8 @@ function LoadoutPanel:Refresh()
             end
         else
             card.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+            if card.qualityBorder then card.qualityBorder:Hide() end
+            if card.typeEmboss then card.typeEmboss:Hide() end
             card.lvlText:SetText("")
             card.lvlBg:Hide()
             card.deadTex:Hide()

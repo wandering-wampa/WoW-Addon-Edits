@@ -256,5 +256,26 @@ function ZoneTracker:RecordCurrentWildBattle()
     end
 end
 
+--- Automatically record a wild battle pet's coordinates when mousing over or targeting it in the world.
+function ZoneTracker:RecordWildUnit(unit)
+    if type(UnitIsWildBattlePet) ~= "function" or type(UnitBattlePetSpeciesID) ~= "function" then return false end
+    local okWild, isWild = pcall(UnitIsWildBattlePet, unit)
+    if not okWild or not isWild or ns.IsSecret(isWild) then return false end
+    local okSp, sp = pcall(UnitBattlePetSpeciesID, unit)
+    if not okSp or not sp or ns.IsSecret(sp) then return false end
+    sp = tonumber(sp)
+    if not sp or sp <= 0 then return false end
+    if not C_Map or not C_Map.GetBestMapForUnit or not C_Map.GetPlayerMapPosition then return false end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    if not mapID then return false end
+    local pos = C_Map.GetPlayerMapPosition(mapID, "player")
+    if not pos then return false end
+    local x, y = pos.x, pos.y
+    if not x and pos.GetXY then x, y = pos:GetXY() end
+    return self:RecordSighting(sp, mapID, x, y)
+end
+
 ns:On("PET_CACHE_UPDATED", function() ZoneTracker:RebuildIndex() end)
 ns:RegisterWoWEvent("PET_BATTLE_OPENING_START", function() ZoneTracker:RecordCurrentWildBattle() end)
+ns:RegisterWoWEvent("UPDATE_MOUSEOVER_UNIT", function() ZoneTracker:RecordWildUnit("mouseover") end)
+ns:RegisterWoWEvent("PLAYER_TARGET_CHANGED", function() ZoneTracker:RecordWildUnit("target") end)

@@ -120,7 +120,7 @@ ScrollUtil = {
     InitScrollFrameWithScrollBar = function(scroll, bar) scroll.boundBar = bar end
 }
 
-local function makeMenuNode()
+function makeMenuNode()
     local node = { entries = {} }
     function node:CreateTitle(t) self.title = t end
     function node:CreateDivider() end
@@ -145,6 +145,12 @@ local function makeMenuNode()
     return node
 end
 
+Menu = {
+    menus = {},
+    ModifyMenu = function(tag, fn)
+        Menu.menus[tag] = fn
+    end
+}
 MenuUtil = {
     CreateContextMenu = function(owner, fn)
         lastContextMenu = makeMenuNode()
@@ -708,20 +714,38 @@ inBattle = false
 fireEvent("PET_BATTLE_CLOSE")
 assert(not ns.BattleHUD.scriptBar:IsShown() and not ns.BattleHUD.enemyBar:IsShown())
 
--- WorldMapFrame DataProvider pin filtering & waypoint
+-- WorldMapFrame DataProvider, native MENU_WORLD_MAP_TRACKING hook, canvas button & overlay
 MapCanvasDataProviderMixin = {
     GetMap = function(self) return self._map end,
 }
 WorldMapFrame = makeObj()
 WorldMapFrame:SetSize(1000, 668)
+WorldMapCanvasContainer = makeObj(WorldMapFrame)
+WorldMapCanvasContainer:SetSize(700, 500)
 function WorldMapFrame:GetMapID() return 37 end
 function WorldMapFrame:GetCanvas() return self end
+function WorldMapFrame:GetCanvasContainer() return WorldMapCanvasContainer end
 function WorldMapFrame:AddDataProvider(p) p._map = self; self.dp = p; p:RefreshAllData() end
 assert(ns.WorldMapPins:Install())
+assert(Menu.menus.MENU_WORLD_MAP_TRACKING, "Must hook Blizzard MENU_WORLD_MAP_TRACKING")
+local mapMenuRoot = makeMenuNode()
+Menu.menus.MENU_WORLD_MAP_TRACKING(WorldMapFrame, mapMenuRoot)
+assert(#mapMenuRoot.entries >= 6)
+assert(ns.WorldMapPins.mapButton and ns.WorldMapPins.mapButton:GetParent() == WorldMapCanvasContainer)
+assert(ns.WorldMapPins.mapButton.countText:GetText() == "2") -- 1 Missing + 1 Upgradeable in Elwynn Forest
+-- Click canvas button to toggle in-map Zone Wild Pets overlay
+ns.WorldMapPins.mapButton.scripts.OnClick(ns.WorldMapPins.mapButton, "LeftButton")
+assert(ns.WorldMapPins.overlay and ns.WorldMapPins.overlay:IsShown())
 assert(#ns.WorldMapPins:GetPinsForMap(37) == 3) -- upgrades filter shows Goldfish(2) + Lamb(1)
 assert(ns.WorldMapPins:CycleFilter() == "missing")
 assert(#ns.WorldMapPins:GetPinsForMap(37) == 2) -- missing filter shows only Goldfish(2)
 assert(ns.WorldMapPins:SetWaypointForSpecies(37, 847) and userPin.map == 37 and superTracked == true)
+-- Mouseover wild pet auto-recording
+function UnitIsWildBattlePet(u) return u == "mouseover" end
+function UnitBattlePetSpeciesID(u) return u == "mouseover" and 401 or nil end
+C_Map.GetPlayerMapPosition = function() return { x = 0.22, y = 0.33 } end
+fireEvent("UPDATE_MOUSEOVER_UNIT")
+assert(#ns.ZoneTracker:GetMapSightings(37) == 4)
 
 -- 8. Day-1 PetJournal Zero-Taint Integration, Standalone Lifecycle & Pooled Row Reuse
 CollectionsJournal = makeObj(); CollectionsJournal:SetSize(703, 606)
@@ -745,10 +769,11 @@ assert(ns.Shell.mode == "standalone" and ns.Shell.standalone:IsShown())
 assert(portraitHiddenFrames[ns.Shell.standalone], "Standalone window must use native portrait-hiding helper")
 assert(not ns.JournalDock.checkbox:GetChecked())
 
--- Verify native PetJournal health/XP bar atlases, pet list separators, and auto-selected PetCard
+-- Verify native PetJournal health/XP bar atlases, pet list separators, family embossings, and auto-selected PetCard
 assert(ns.LoadoutPanel.cards[1].hpBar.heart and ns.LoadoutPanel.cards[1].hpBar.bar)
-assert(ns.LoadoutPanel.cards[1].xpBar.bar)
+assert(ns.LoadoutPanel.cards[1].xpBar.bar and ns.LoadoutPanel.cards[1].typeEmboss)
 assert(ns.PetListPanel.rows[1] and ns.PetListPanel.rows[1].separator and ns.PetListPanel.rows[1].lvlBg)
+assert(ns.PetListPanel.rows[1].typeEmboss and ns.PetListPanel.rows[1].typeEmboss:IsShown())
 assert(ns.PetCard.currentPet ~= nil and ns.PetCard.abilitiesHeader:IsShown())
 
 -- TeamsPanel pooled row reuse: collapse/expand shifts rows between category and team cleanly

@@ -32,7 +32,7 @@ function BattleHUD:EnsureFrames()
     end)
     bar.stepBtn = stepBtn
 
-    local preview = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local preview = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     preview:SetPoint("LEFT", stepBtn, "RIGHT", 8, 0)
     preview:SetPoint("RIGHT", bar, "RIGHT", -62, 0)
     preview:SetJustifyH("LEFT")
@@ -58,7 +58,7 @@ function BattleHUD:EnsureFrames()
     enemyBar:SetFrameStrata("HIGH")
     enemyBar:Hide()
 
-    local enemyHeader = enemyBar:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local enemyHeader = enemyBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     enemyHeader:SetPoint("TOPLEFT", 8, -6)
     enemyHeader:SetPoint("RIGHT", -8, 0)
     enemyHeader:SetJustifyH("LEFT")

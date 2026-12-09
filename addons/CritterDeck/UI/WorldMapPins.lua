@@ -1,21 +1,36 @@
 local _, ns = ...
 local WorldMapPins = {
     installed = false,
+    menuHooked = false,
     pins = {},
+    overlayRows = {},
+    searchText = "",
+    highlightSpeciesID = nil,
 }
 ns.WorldMapPins = WorldMapPins
 
 local FILTER_CYCLE = { "upgrades", "missing", "all", "off" }
 local FILTER_LABELS = {
-    upgrades = "Pets: Upgrades",
-    missing  = "Pets: Missing",
-    all      = "Pets: All",
-    off      = "Pets: Off",
+    upgrades = "Missing & Upgrades",
+    missing  = "Missing Only",
+    all      = "All Wild Pets",
+    off      = "Hidden",
 }
+
+local OVERLAY_ROW_H = 26
 
 function WorldMapPins:PassesFilter(speciesID)
     local mode = ns.GetDB().settings.mapPinFilter or "upgrades"
     if mode == "off" then return false end
+    if self.highlightSpeciesID and speciesID ~= self.highlightSpeciesID then
+        return false
+    end
+    local search = ns.Trim(self.searchText or ""):lower()
+    if search ~= "" then
+        local info = ns.PetCache:GetSpeciesInfo(speciesID)
+        local name = info and info.name and info.name:lower() or ""
+        if not name:find(search, 1, true) then return false end
+    end
     local bestRarity = ns.PetCache:GetHighestOwnedRarity(speciesID)
     if mode == "missing" then return bestRarity == 0 end
     if mode == "upgrades" then return bestRarity < 4 end
@@ -70,6 +85,11 @@ function WorldMapPins:GetPinsForMap(mapID)
     return out
 end
 
+function WorldMapPins:SetFilter(mode)
+    ns.GetDB().settings.mapPinFilter = mode
+    self:RefreshAll()
+end
+
 function WorldMapPins:CycleFilter()
     local cur = ns.GetDB().settings.mapPinFilter or "upgrades"
     local nextMode = FILTER_CYCLE[1]
@@ -79,14 +99,238 @@ function WorldMapPins:CycleFilter()
             break
         end
     end
-    ns.GetDB().settings.mapPinFilter = nextMode
-    if self.filterBtn then
-        self.filterBtn:SetText(FILTER_LABELS[nextMode] or "Pets")
-    end
+    self:SetFilter(nextMode)
+    return nextMode
+end
+
+function WorldMapPins:ToggleMapOverlay()
+    local db = ns.GetDB()
+    db.settings.showMapOverlay = not db.settings.showMapOverlay
+    self:RefreshOverlay()
+end
+
+function WorldMapPins:RefreshAll()
     if self.provider and self.provider.RefreshAllData then
         self.provider:RefreshAllData()
     end
-    return nextMode
+    self:RefreshOverlay()
+    self:RefreshButtonBadge()
+end
+
+function WorldMapPins:GetViewedMapID()
+    local wm = _G.WorldMapFrame
+    if wm and wm.GetMapID then return wm:GetMapID() end
+    return C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
+end
+
+function WorldMapPins:RefreshButtonBadge()
+    local btn = self.mapButton
+    if not btn then return end
+    local mapID = self:GetViewedMapID()
+    local prog = mapID and ns.ZoneTracker:GetZoneProgress(mapID) or nil
+    local needed = prog and ((prog.missing or 0) + (prog.upgradeable or 0)) or 0
+    if btn.countText then
+        btn.countText:SetText(needed > 0 and tostring(needed) or "")
+    end
+end
+
+local function AcquireOverlayRow(parent, idx)
+    local row = WorldMapPins.overlayRows[idx]
+    if row then return row end
+    row = CreateFrame("Button", nil, parent)
+    row:SetHeight(OVERLAY_ROW_H)
+    ns.Style.AttachExclusiveHighlights(row)
+    ns.Style.AttachRowSeparator(row)
+
+    local icon = row:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(20, 20)
+    icon:SetPoint("LEFT", 4, 0)
+    row.icon = icon
+
+    local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    label:SetPoint("RIGHT", row, "RIGHT", -62, 0)
+    label:SetJustifyH("LEFT")
+    row.label = label
+
+    local status = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    status:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    status:SetJustifyH("RIGHT")
+    row.status = status
+
+    row:SetScript("OnClick", function(self)
+        if not self.speciesID then return end
+        if WorldMapPins.highlightSpeciesID == self.speciesID then
+            WorldMapPins.highlightSpeciesID = nil
+        else
+            WorldMapPins.highlightSpeciesID = self.speciesID
+            if self.mapID then
+                WorldMapPins:SetWaypointForSpecies(self.mapID, self.speciesID)
+            end
+        end
+        WorldMapPins:RefreshAll()
+    end)
+
+    row:SetScript("OnEnter", function(self)
+        if self.entry and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.entry.name)
+            if self.entry.breedText and self.entry.breedText ~= "" then
+                GameTooltip:AddLine("Owned Breeds: " .. self.entry.breedText, 1, 0.82, 0)
+            end
+            if self.entry.condition and self.entry.condition ~= "" then
+                GameTooltip:AddLine("Condition: " .. self.entry.condition, 0.7, 0.9, 1, true)
+            end
+            GameTooltip:AddLine("Click to isolate map pins & set waypoint.", 0.8, 0.8, 0.8)
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    WorldMapPins.overlayRows[idx] = row
+    return row
+end
+
+function WorldMapPins:CreateMapOverlay(canvasContainer)
+    if self.overlay then return self.overlay end
+    local panel = ns.Style.CreateInset(canvasContainer, nil, true)
+    panel:SetSize(236, 232)
+    panel:SetPoint("TOPLEFT", canvasContainer, "TOPLEFT", 12, -40)
+    panel:SetFrameStrata("HIGH")
+    panel:SetFrameLevel((canvasContainer:GetFrameLevel() or 1) + 40)
+    panel:EnableMouse(true)
+    panel:EnableMouseWheel(true)
+    panel:Hide()
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 8, -7)
+    title:SetPoint("RIGHT", -24, 0)
+    title:SetJustifyH("LEFT")
+    panel.title = title
+
+    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+    close:SetSize(20, 20)
+    close:SetPoint("TOPRIGHT", -2, -2)
+    close:SetScript("OnClick", function()
+        ns.GetDB().settings.showMapOverlay = false
+        panel:Hide()
+    end)
+    panel.closeBtn = close
+
+    local search = CreateFrame("EditBox", "CritterDeckMapSearchBox", panel, "SearchBoxTemplate")
+    search:SetSize(214, 18)
+    search:SetPoint("TOPLEFT", 12, -26)
+    search:SetScript("OnTextChanged", function(eb)
+        if SearchBoxTemplate_OnTextChanged then SearchBoxTemplate_OnTextChanged(eb) end
+        WorldMapPins.searchText = eb:GetText() or ""
+        WorldMapPins:RefreshAll()
+    end)
+    panel.searchBox = search
+
+    local bar = ns.Style.CreateStatusBar(panel, 218, 12, 0.08, 0.48, 0.88)
+    bar:SetPoint("TOPLEFT", 8, -48)
+    bar:SetPoint("TOPRIGHT", -8, -48)
+    panel.progressBar = bar
+
+    local scroll, child = ns.Style.CreateSlimScroll(panel, "CritterDeckMapOverlayScroll")
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", 6, -64)
+    scroll:SetPoint("BOTTOMRIGHT", -20, 6)
+    panel.scroll = scroll
+    panel.content = child
+
+    self.overlay = panel
+    return panel
+end
+
+function WorldMapPins:RefreshOverlay()
+    local panel = self.overlay
+    if not panel then return end
+    if not ns.GetDB().settings.showMapOverlay then
+        panel:Hide()
+        return
+    end
+    local mapID = self:GetViewedMapID()
+    local prog = mapID and ns.ZoneTracker:GetZoneProgress(mapID) or nil
+    if not prog then
+        panel:Hide()
+        return
+    end
+
+    panel.title:SetText(prog.zoneName ~= "" and (prog.zoneName .. " Pets") or "Zone Wild Pets")
+    local total = math.max(1, prog.total)
+    panel.progressBar:SetMinMaxValues(0, total)
+    panel.progressBar:SetValue(prog.rareCount)
+    panel.progressBar.text:SetText(prog.total > 0
+        and string.format("%d/%d Rare (%d Collected)", prog.rareCount, prog.total, prog.collected)
+        or "No wild battle pets in this zone")
+
+    local search = ns.Trim(self.searchText or ""):lower()
+    local width = math.max(160, (panel.scroll:GetWidth() or 196) - 4)
+    panel.content:SetWidth(width)
+
+    local shown = 0
+    for _, entry in ipairs(prog.pets) do
+        if search == "" or entry.name:lower():find(search, 1, true) then
+            shown = shown + 1
+            local row = AcquireOverlayRow(panel.content, shown)
+            row.speciesID = entry.speciesID
+            row.mapID = mapID
+            row.entry = entry
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 0, -(shown - 1) * OVERLAY_ROW_H)
+            row:SetWidth(width)
+            row.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+
+            local rar = ns.RARITY_COLORS[entry.bestRarity]
+            row.label:SetText(entry.name)
+            if entry.status == "missing" then
+                row.label:SetTextColor(1, 0.55, 0.55)
+                row.status:SetText("Missing")
+                row.status:SetTextColor(1, 0.4, 0.4)
+            elseif entry.status == "upgrade" then
+                row.label:SetTextColor(rar and rar.r or 1, rar and rar.g or 1, rar and rar.b or 1)
+                row.status:SetText(rar and rar.name or "Upgrade")
+                row.status:SetTextColor(0.35, 0.85, 1)
+            else
+                row.label:SetTextColor(0.65, 0.65, 0.65)
+                row.status:SetText(entry.breedText ~= "" and entry.breedText or "Rare")
+                row.status:SetTextColor(0.45, 0.72, 1)
+            end
+            row:SetSelected(self.highlightSpeciesID == entry.speciesID)
+            row:Show()
+        end
+    end
+
+    for i = shown + 1, #self.overlayRows do
+        self.overlayRows[i].entry = nil
+        self.overlayRows[i]:SetSelected(false)
+        self.overlayRows[i]:Hide()
+    end
+    panel.content:SetHeight(math.max(1, shown * OVERLAY_ROW_H))
+    panel:Show()
+end
+
+--- Hook Blizzard's native World Map tracking filter menu (MENU_WORLD_MAP_TRACKING).
+function WorldMapPins:HookTrackingMenu()
+    if self.menuHooked then return end
+    if not Menu or not Menu.ModifyMenu then return end
+    self.menuHooked = true
+    Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", function(_, root)
+        root:CreateDivider()
+        root:CreateTitle("CritterDeck")
+        for _, mode in ipairs(FILTER_CYCLE) do
+            root:CreateRadio("Wild Pets: " .. FILTER_LABELS[mode],
+                function() return (ns.GetDB().settings.mapPinFilter or "upgrades") == mode end,
+                function() WorldMapPins:SetFilter(mode) end)
+        end
+        root:CreateCheckbox("Show Zone Wild Pets Panel",
+            function() return ns.GetDB().settings.showMapOverlay == true end,
+            function() WorldMapPins:ToggleMapOverlay() end)
+        root:CreateCheckbox("Show Floating Zone Tracker",
+            function() return ns.GetDB().settings.showZoneTracker == true end,
+            function() if ns.ToggleZoneTracker then ns.ToggleZoneTracker() end end)
+    end)
 end
 
 function WorldMapPins:Install()
@@ -95,24 +339,88 @@ function WorldMapPins:Install()
     if not wm then return false end
     self.installed = true
 
-    -- Compact native filter toggle button on WorldMapFrame
-    local btn = CreateFrame("Button", "CritterDeckMapFilterButton", wm, "UIPanelButtonTemplate")
-    btn:SetSize(102, 20)
-    btn:SetPoint("TOPRIGHT", wm, "TOPRIGHT", -44, -26)
-    btn:SetFrameLevel((wm:GetFrameLevel() or 1) + 20)
-    local cur = ns.GetDB().settings.mapPinFilter or "upgrades"
-    btn:SetText(FILTER_LABELS[cur] or "Pets")
-    btn:SetScript("OnClick", function() self:CycleFilter() end)
-    self.filterBtn = btn
+    self:HookTrackingMenu()
+
+    -- Anchor inside WorldMapFrame:GetCanvasContainer() right beneath Blizzard's native
+    -- WorldMapTrackingOptionsButton (-4, -4) and WorldMapTrackingPinButton (-4, -36).
+    -- Works cleanly with both default WorldMap and Leatrix Maps, always clickable.
+    local container = wm.GetCanvasContainer and wm:GetCanvasContainer() or wm
+    local btn = CreateFrame("Button", "CritterDeckWorldMapButton", container)
+    btn:SetSize(32, 32)
+    btn:SetPoint("TOPRIGHT", container, "TOPRIGHT", -4, -68)
+    btn:SetFrameStrata("HIGH")
+    btn:SetFrameLevel((container:GetFrameLevel() or 1) + 40)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local bg = btn:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(22, 22)
+    bg:SetPoint("CENTER", 0, 0)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    btn.bg = bg
+
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Pet_BattlePetTraining")
+    btn.icon = icon
+
+    local border = btn:CreateTexture(nil, "OVERLAY")
+    border:SetSize(52, 52)
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    btn.border = border
+
+    local countText = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    countText:SetPoint("BOTTOMRIGHT", -2, 2)
+    btn.countText = countText
+
+    btn:SetScript("OnClick", function(_, mouseBtn)
+        if mouseBtn == "RightButton" then
+            local nextMode = WorldMapPins:CycleFilter()
+            ns.Print("World Map wild pet pins: " .. (FILTER_LABELS[nextMode] or nextMode))
+        else
+            WorldMapPins:ToggleMapOverlay()
+        end
+    end)
+
+    btn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local mapID = WorldMapPins:GetViewedMapID()
+        local prog = mapID and ns.ZoneTracker:GetZoneProgress(mapID) or nil
+        local mode = ns.GetDB().settings.mapPinFilter or "upgrades"
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("CritterDeck Wild Pets")
+        GameTooltip:AddLine("Pin Filter: " .. (FILTER_LABELS[mode] or mode), 1, 0.82, 0)
+        if prog and prog.total > 0 then
+            GameTooltip:AddLine(string.format("%s: %d/%d Rare (%d Missing, %d Upgradeable)",
+                prog.zoneName, prog.rareCount, prog.total, prog.missing, prog.upgradeable), 1, 1, 1)
+            local shown = 0
+            for _, entry in ipairs(prog.pets) do
+                if entry.status ~= "rare" and shown < 8 then
+                    shown = shown + 1
+                    local tag = entry.status == "missing" and "|cffff5555Missing|r" or "|cff44bbffUpgrade|r"
+                    local cond = (entry.condition and entry.condition ~= "") and (" (" .. entry.condition .. ")") or ""
+                    GameTooltip:AddLine("  " .. entry.name .. " - " .. tag .. cond, 0.9, 0.9, 0.9)
+                end
+            end
+        elseif prog then
+            GameTooltip:AddLine("No wild battle pets in " .. (prog.zoneName ~= "" and prog.zoneName or "this map") .. ".", 0.7, 0.7, 0.7)
+        end
+        GameTooltip:AddLine("Left-click: Toggle zone pet list on map", 0.7, 0.9, 1)
+        GameTooltip:AddLine("Right-click: Cycle map pin filter", 0.7, 0.9, 1)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    self.mapButton = btn
+    self:CreateMapOverlay(container)
 
     -- Register clean-room MapCanvasDataProvider on WorldMapFrame
     if wm.AddDataProvider and type(CreateFromMixins) == "function" and _G.MapCanvasDataProviderMixin then
         local provider = CreateFromMixins(_G.MapCanvasDataProviderMixin)
 
         function provider:RemoveAllData()
-            if self:GetMap() and self:GetMap().RemoveAllPinsByTemplate then
-                self:GetMap():RemoveAllPinsByTemplate("CritterDeckMapPinTemplate")
-            end
             for _, p in ipairs(WorldMapPins.pins) do p:Hide() end
         end
 
@@ -131,10 +439,16 @@ function WorldMapPins:Install()
                 local pin = WorldMapPins.pins[i]
                 if not pin then
                     pin = CreateFrame("Button", nil, canvas)
-                    pin:SetSize(18, 18)
-                    local icon = pin:CreateTexture(nil, "ARTWORK")
-                    icon:SetAllPoints()
-                    pin.icon = icon
+                    pin:SetSize(20, 20)
+                    pin:SetFrameLevel((canvas:GetFrameLevel() or 1) + 30)
+                    local iconTex = pin:CreateTexture(nil, "ARTWORK")
+                    iconTex:SetSize(16, 16)
+                    iconTex:SetPoint("CENTER")
+                    pin.icon = iconTex
+                    local ring = pin:CreateTexture(nil, "OVERLAY")
+                    ring:SetAllPoints()
+                    if ring.SetAtlas then ring:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
+                    pin.ring = ring
                     pin:SetScript("OnEnter", function(p)
                         if p.speciesID and GameTooltip then
                             local info = ns.PetCache:GetSpeciesInfo(p.speciesID)
@@ -164,26 +478,34 @@ function WorldMapPins:Install()
                 pin.y = entry.y
                 local info = ns.PetCache:GetSpeciesInfo(entry.speciesID)
                 pin.icon:SetTexture((info and info.icon) or "Interface\\Icons\\INV_Pet_BattlePetTraining")
+                local bestR = ns.PetCache:GetHighestOwnedRarity(entry.speciesID)
+                if bestR == 0 then
+                    pin.ring:SetVertexColor(1, 0.25, 0.25, 1)
+                elseif bestR < 4 then
+                    pin.ring:SetVertexColor(0.25, 0.85, 1, 1)
+                else
+                    pin.ring:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+                end
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", canvas, "TOPLEFT", entry.x * cw, -entry.y * ch)
                 pin:Show()
             end
+            WorldMapPins:RefreshOverlay()
+            WorldMapPins:RefreshButtonBadge()
         end
 
         wm:AddDataProvider(provider)
         self.provider = provider
     end
+
+    if wm.HookScript then
+        wm:HookScript("OnShow", function() self:RefreshAll() end)
+    end
+    self:RefreshAll()
     return true
 end
 
 ns:RegisterWoWEvent("PLAYER_LOGIN", function() WorldMapPins:Install() end)
-ns:On("SPAWNS_UPDATED", function()
-    if WorldMapPins.provider and WorldMapPins.provider.RefreshAllData then
-        WorldMapPins.provider:RefreshAllData()
-    end
-end)
-ns:On("PET_CACHE_UPDATED", function()
-    if WorldMapPins.provider and WorldMapPins.provider.RefreshAllData then
-        WorldMapPins.provider:RefreshAllData()
-    end
-end)
+ns:On("SPAWNS_UPDATED", function() WorldMapPins:RefreshAll() end)
+ns:On("PET_CACHE_UPDATED", function() WorldMapPins:RefreshAll() end)
+ns:On("ZONE_INDEX_UPDATED", function() WorldMapPins:RefreshAll() end)
