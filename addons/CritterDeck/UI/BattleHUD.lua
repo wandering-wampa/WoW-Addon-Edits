@@ -70,15 +70,11 @@ function BattleHUD:HookUnitTooltip()
                     end
                 end
             end
-            if #lines == 0 then return end
-            if not tooltip.CritterDeckBattleBreed then
-                local fs = tooltip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                fs:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 8, -4)
-                fs:SetJustifyH("LEFT")
-                tooltip.CritterDeckBattleBreed = fs
+            if #lines == 0 then
+                if tooltip.CritterDeckBreedPanel then tooltip.CritterDeckBreedPanel:Hide() end
+                return
             end
-            tooltip.CritterDeckBattleBreed:SetText(table.concat(lines, "\n"))
-            tooltip.CritterDeckBattleBreed:Show()
+            ns.Breed:ShowCompanionPanel(tooltip, lines)
         end)
     end
 end

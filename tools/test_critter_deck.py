@@ -577,11 +577,19 @@ BattlePetTooltipTemplate_SetBattlePet(tip, {
     power     = select(2, ns.Breed:PredictStats(1563, 5, 10, 4)),
     speed     = select(3, ns.Breed:PredictStats(1563, 5, 10, 4)),
 })
-local cageJoined = table.concat(tip.addedLines or {}, "\n")
+local panel = tip.CritterDeckBreedPanel
+assert(panel and panel:IsShown() and panel.template == "TooltipBackdropTemplate")
+assert(panel:GetWidth() >= 298 and panel:GetHeight() >= 100)
+local cageParts = {}
+for _, fs in ipairs(panel.singleRows) do if fs:IsShown() then cageParts[#cageParts + 1] = fs:GetText() end end
+for _, pr in ipairs(panel.pairRows) do if pr.left:IsShown() then cageParts[#cageParts + 1] = pr.left:GetText() .. " " .. pr.right:GetText() end end
+local cageJoined = table.concat(cageParts, "\n")
 assert(cageJoined:find("S/S", 1, true), "Cage tooltip must show current S/S breed")
 assert(cageJoined:find("[Owned]", 1, true), "Cage tooltip must indicate S/S is already owned")
 assert(cageJoined:find("L25 Rare:", 1, true), "Cage tooltip must show L25 Rare projection")
 assert(cageJoined:find("H/H", 1, true) and cageJoined:find("P/P", 1, true), "Cage tooltip must list other breed stats")
+tip:Hide()
+assert(not panel:IsShown(), "Companion breed panel must hide when BattlePetTooltip hides")
 
 -- Bag / Vendor item tooltip via TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)
 assert(tooltipPostCalls[Enum.TooltipDataType.Item], "Must hook TooltipDataProcessor Item post-call")
@@ -767,10 +775,13 @@ assert(ns.BattleHUD.unitBreedBadges.ally1 and ns.BattleHUD.unitBreedBadges.ally1
 assert(ns.BattleHUD.notesPopup and ns.BattleHUD.notesPopup:IsShown())
 assert(ns.BattleHUD.notesPopup.TitleContainer.TitleText:GetText() == "Deebs, Tyri and Puzzle")
 assert(ns.BattleHUD.notesPopup.noteFs:GetText():find("Keep leveling pet safe!", 1, true))
--- Verify PetBattleUnitTooltip_UpdateForUnit hook appends breed & upgrade info
+-- Verify PetBattleUnitTooltip_UpdateForUnit hook appends breed & upgrade info in native TooltipBackdropTemplate companion panel
 local pbTip = makeObj()
 PetBattleUnitTooltip_UpdateForUnit(pbTip, 2, 1)
-assert(pbTip.CritterDeckBattleBreed and pbTip.CritterDeckBattleBreed:GetText():find("Uncollected Pet!", 1, true))
+assert(pbTip.CritterDeckBreedPanel and pbTip.CritterDeckBreedPanel:IsShown())
+local pbTexts = {}
+for _, fs in ipairs(pbTip.CritterDeckBreedPanel.singleRows) do if fs:IsShown() then pbTexts[#pbTexts + 1] = fs:GetText() end end
+assert(table.concat(pbTexts, "\n"):find("Uncollected Pet!", 1, true))
 -- Verify enhanced 6-pet battle switcher opens and swaps on click
 ns.BattleHUD:ToggleSwitcher()
 assert(ns.BattleHUD.switcher and ns.BattleHUD.switcher:IsShown())

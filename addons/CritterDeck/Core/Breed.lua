@@ -264,6 +264,91 @@ local function AppendToGameTooltip(tooltip, speciesID, currentStats)
     end
 end
 
+local companionPanels = {}
+
+--- Create or reuse a clean native Blizzard TooltipBackdropTemplate panel anchored flush below
+--- fixed-size Blizzard pet tooltips (BattlePetTooltip / FloatingBattlePetTooltip / PetBattlePrimaryUnitTooltip).
+function Breed:ShowCompanionPanel(ownerTooltip, lines)
+    if not ownerTooltip or not lines or #lines == 0 then return nil end
+    local panel = companionPanels[ownerTooltip]
+    if not panel then
+        panel = CreateFrame("Frame", nil, ownerTooltip, "TooltipBackdropTemplate")
+        panel:SetFrameStrata("TOOLTIP")
+        panel:SetClampedToScreen(true)
+        panel:SetWidth(298)
+        if not panel.NineSlice and not panel.Center then
+            local bg = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+            bg:SetAllPoints()
+            bg:SetColorTexture(0.06, 0.06, 0.08, 0.96)
+        end
+        panel.singleRows = {}
+        panel.pairRows = {}
+        if ownerTooltip.HookScript then
+            ownerTooltip:HookScript("OnHide", function() panel:Hide() end)
+        end
+        companionPanels[ownerTooltip] = panel
+    end
+
+    for _, fs in ipairs(panel.singleRows) do fs:Hide() end
+    for _, pair in ipairs(panel.pairRows) do pair.left:Hide(); pair.right:Hide() end
+
+    local y = 10
+    local sIdx, pIdx = 0, 0
+    local panelWidth = math.max(298, ownerTooltip.GetWidth and ownerTooltip:GetWidth() or 298)
+    panel:SetWidth(panelWidth)
+    local halfX = math.floor(panelWidth / 2) + 4
+
+    for _, entry in ipairs(lines) do
+        if type(entry) == "table" then
+            pIdx = pIdx + 1
+            local pair = panel.pairRows[pIdx]
+            if not pair then
+                local lfs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+                lfs:SetJustifyH("LEFT")
+                local rfs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+                rfs:SetJustifyH("LEFT")
+                pair = { left = lfs, right = rfs }
+                panel.pairRows[pIdx] = pair
+            end
+            pair.left:ClearAllPoints()
+            pair.left:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -y)
+            pair.left:SetWidth(halfX - 14)
+            pair.left:SetText(entry.left)
+            pair.left:Show()
+
+            pair.right:ClearAllPoints()
+            pair.right:SetPoint("TOPLEFT", panel, "TOPLEFT", halfX, -y)
+            pair.right:SetWidth(panelWidth - halfX - 10)
+            pair.right:SetText(entry.right)
+            pair.right:Show()
+            y = y + 15
+        else
+            sIdx = sIdx + 1
+            local fs = panel.singleRows[sIdx]
+            if not fs then
+                fs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+                fs:SetJustifyH("LEFT")
+                fs:SetWordWrap(true)
+                panel.singleRows[sIdx] = fs
+            end
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -y)
+            fs:SetWidth(panelWidth - 24)
+            fs:SetText(entry)
+            fs:Show()
+            local h = fs.GetStringHeight and fs:GetStringHeight() or 14
+            y = y + math.max(15, h + 3)
+        end
+    end
+
+    panel:SetHeight(y + 8)
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", ownerTooltip, "BOTTOMLEFT", 0, -2)
+    panel:Show()
+    ownerTooltip.CritterDeckBreedPanel = panel
+    return panel
+end
+
 local function AppendToBattlePetTooltip(tooltip, data)
     if not tooltip or not data or not data.speciesID then return end
     local rarity = tonumber(data.breedQuality)
@@ -275,31 +360,11 @@ local function AppendToBattlePetTooltip(tooltip, data)
         power = data.power,
         speed = data.speed,
     })
-    if #lines == 0 then return end
-
-    if type(BattlePetTooltipTemplate_AddTextLine) == "function" then
-        BattlePetTooltipTemplate_AddTextLine(tooltip, " ")
-        for _, entry in ipairs(lines) do
-            local txt = type(entry) == "table" and (entry.left .. "    " .. entry.right) or entry
-            BattlePetTooltipTemplate_AddTextLine(tooltip, txt, 1, 1, 1, true)
-        end
+    if #lines == 0 then
+        if tooltip.CritterDeckBreedPanel then tooltip.CritterDeckBreedPanel:Hide() end
         return
     end
-
-    -- Fallback when native BattlePetTooltipTemplate_AddTextLine is unavailable (e.g. minimal mocks)
-    local joined = {}
-    for _, entry in ipairs(lines) do
-        joined[#joined + 1] = type(entry) == "table" and (entry.left .. "    " .. entry.right) or entry
-    end
-    if not tooltip.CritterDeckBreed then
-        local fs = tooltip:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        fs:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", 10, 8)
-        fs:SetJustifyH("LEFT")
-        fs:SetWordWrap(true)
-        tooltip.CritterDeckBreed = fs
-    end
-    tooltip.CritterDeckBreed:SetText(table.concat(joined, "\n"))
-    tooltip.CritterDeckBreed:Show()
+    Breed:ShowCompanionPanel(tooltip, lines)
 end
 
 -- Hook all 3 native Retail tooltip pipelines: BattlePetTooltip (cages/links), Item (bags/vendors/AH), Unit (world pets)
