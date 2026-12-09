@@ -95,19 +95,17 @@ function BattleHUD:EnsureFrames()
         ab.modText = modText
 
         ab:SetScript("OnEnter", function(btn)
-            if btn.abilityName and GameTooltip then
-                GameTooltip:SetOwner(btn, "ANCHOR_LEFT")
-                GameTooltip:SetText(btn.abilityName)
+            if btn.abilityID then
+                local extra = nil
                 if btn.cooldown and btn.cooldown > 0 then
-                    GameTooltip:AddLine("Cooldown: " .. btn.cooldown .. " rounds", 1, 0.4, 0.4)
+                    extra = "|cffff5555Cooldown: " .. btn.cooldown .. " rounds|r"
+                elseif btn.modNote and btn.modNote ~= "" then
+                    extra = "|cffffd200" .. btn.modNote .. "|r"
                 end
-                if btn.modNote and btn.modNote ~= "" then
-                    GameTooltip:AddLine(btn.modNote, 1, 0.82, 0)
-                end
-                GameTooltip:Show()
+                ns.Style.ShowAbilityTooltip(btn, btn.abilityID, btn.speciesID, nil, extra, "LEFT")
             end
         end)
-        ab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        ab:SetScript("OnLeave", function(btn) ns.Style.HideAbilityTooltip(btn) end)
 
         enemyBar.abilityIcons[i] = ab
     end
@@ -217,6 +215,8 @@ function BattleHUD:RefreshEnemyTracker()
             elseif C_PetJournal and C_PetJournal.GetPetAbilityInfo then
                 aName, aIcon, aType = C_PetJournal.GetPetAbilityInfo(abID)
             end
+            btn.abilityID = abID
+            btn.speciesID = speciesID
             btn.abilityName = aName or ("Ability #" .. abID)
             btn.icon:SetTexture(aIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
             btn.cooldown = known and known.cd or 0

@@ -335,3 +335,48 @@ function Style.CreateTabButton(parent, label, width, height)
     btn:SetActive(false)
     return btn
 end
+
+--- Show Blizzard's native PetJournalPrimaryAbilityTooltip anchored closely to the hovered ability,
+--- falling back to GameTooltip only if Blizzard_Collections cannot be loaded.
+function Style.ShowAbilityTooltip(owner, abilityID, speciesID, petID, additionalText, anchorSide)
+    if not owner or not abilityID or abilityID <= 0 then return end
+    if type(PetJournal_ShowAbilityTooltip) ~= "function" and C_AddOns and C_AddOns.LoadAddOn
+       and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+        pcall(C_AddOns.LoadAddOn, "Blizzard_Collections")
+    end
+    if type(PetJournal_ShowAbilityTooltip) == "function" and _G.PetJournalPrimaryAbilityTooltip then
+        PetJournal_ShowAbilityTooltip(owner, abilityID, speciesID, petID, additionalText)
+        local tip = _G.PetJournalPrimaryAbilityTooltip
+        tip:ClearAllPoints()
+        if anchorSide == "LEFT" then
+            tip:SetPoint("TOPRIGHT", owner, "TOPLEFT", -6, 0)
+        elseif anchorSide == "TOP" then
+            tip:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 6)
+        else
+            tip:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, 0)
+        end
+        if tip.SetFrameStrata then tip:SetFrameStrata("TOOLTIP") end
+        return
+    end
+    if GameTooltip then
+        GameTooltip:SetOwner(owner, anchorSide == "LEFT" and "ANCHOR_LEFT" or "ANCHOR_TOP")
+        local aName
+        if C_PetJournal and C_PetJournal.GetPetAbilityInfo then
+            aName = C_PetJournal.GetPetAbilityInfo(abilityID)
+        end
+        GameTooltip:SetText(aName or ("Ability #" .. tostring(abilityID)))
+        if additionalText and additionalText ~= "" then
+            GameTooltip:AddLine(additionalText, 0.7, 0.9, 1, true)
+        end
+        GameTooltip:Show()
+    end
+end
+
+function Style.HideAbilityTooltip(owner)
+    if type(PetJournal_HideAbilityTooltip) == "function" then
+        PetJournal_HideAbilityTooltip(owner)
+    elseif _G.PetJournalPrimaryAbilityTooltip then
+        _G.PetJournalPrimaryAbilityTooltip:Hide()
+    end
+    if GameTooltip then GameTooltip:Hide() end
+end

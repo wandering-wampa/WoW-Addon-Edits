@@ -117,14 +117,18 @@ local function CreateSlotCard(parent, slotIndex)
             end
         end)
         ab:SetScript("OnEnter", function(self)
-            if self.abilityID and GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(self.abilityName or ("Ability #" .. self.abilityID))
-                GameTooltip:AddLine("Click to toggle between tier 1 and tier 2 ability.", 0.7, 0.9, 1.0)
-                GameTooltip:Show()
+            if self.abilityID and self.abilityID > 0 then
+                ns.Style.ShowAbilityTooltip(
+                    self,
+                    self.abilityID,
+                    self.speciesID,
+                    self.petID,
+                    "|cff66ccffClick to switch tier ability.|r",
+                    "RIGHT"
+                )
             end
         end)
-        ab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        ab:SetScript("OnLeave", function(self) ns.Style.HideAbilityTooltip(self) end)
 
         card.abilityBtns[tier] = ab
     end
@@ -238,6 +242,7 @@ function LoadoutPanel:Refresh()
                 local ab = card.abilityBtns[tier]
                 local abID = info.abilityIDs and info.abilityIDs[tier] or 0
                 ab.speciesID = pet.speciesID
+                ab.petID = pet.petID
                 ab.abilityID = abID
                 ab.choice = info.abilities and info.abilities[tier] or 1
                 if abID and abID > 0 and C_PetJournal and C_PetJournal.GetPetAbilityInfo then

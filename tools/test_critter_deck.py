@@ -776,6 +776,23 @@ assert(ns.PetListPanel.rows[1] and ns.PetListPanel.rows[1].separator and ns.PetL
 assert(ns.PetListPanel.rows[1].typeEmboss and ns.PetListPanel.rows[1].typeEmboss:IsShown())
 assert(ns.PetCard.currentPet ~= nil and ns.PetCard.abilitiesHeader:IsShown())
 
+-- Verify native PetJournalPrimaryAbilityTooltip integration on PetCard and Loadout abilities
+PetJournalPrimaryAbilityTooltip = makeObj()
+lastAbilityTip = nil
+function PetJournal_ShowAbilityTooltip(owner, abID, spID, petID, extra)
+    lastAbilityTip = { owner = owner, abilityID = abID, speciesID = spID, petID = petID, extra = extra }
+    PetJournalPrimaryAbilityTooltip:Show()
+end
+function PetJournal_HideAbilityTooltip()
+    PetJournalPrimaryAbilityTooltip:Hide()
+end
+local cardAb = ns.PetCard.abilityButtons[1]
+cardAb.scripts.OnEnter(cardAb)
+assert(lastAbilityTip and lastAbilityTip.abilityID == cardAb.abilityID and lastAbilityTip.speciesID == ns.PetCard.currentPet.speciesID)
+assert(PetJournalPrimaryAbilityTooltip.points[1][1] == "BOTTOMLEFT" and PetJournalPrimaryAbilityTooltip.points[1][2] == cardAb)
+cardAb.scripts.OnLeave(cardAb)
+assert(not PetJournalPrimaryAbilityTooltip:IsShown())
+
 -- TeamsPanel pooled row reuse: collapse/expand shifts rows between category and team cleanly
 ns.Shell:SetLeftTab("teams")
 ns.TeamsPanel:Refresh()

@@ -51,11 +51,11 @@ function PetCard:Create(parent)
         local col = (i - 1) % 3
         local row = math.floor((i - 1) / 3)
         local ab = CreateFrame("Button", nil, child)
-        ab:SetSize(122, 22)
-        ab:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", col * 124, -4 - row * 24)
+        ab:SetSize(120, 24)
+        ab:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", col * 124, -4 - row * 26)
 
         local aIcon = ab:CreateTexture(nil, "ARTWORK")
-        aIcon:SetSize(18, 18)
+        aIcon:SetSize(20, 20)
         aIcon:SetPoint("LEFT", 0, 0)
         ab.icon = aIcon
 
@@ -63,22 +63,28 @@ function PetCard:Create(parent)
         aName:SetPoint("LEFT", aIcon, "RIGHT", 5, 0)
         aName:SetPoint("RIGHT", ab, "RIGHT", -2, 0)
         aName:SetJustifyH("LEFT")
+        if aName.SetWordWrap then aName:SetWordWrap(false) end
         ab.label = aName
 
         ab:SetScript("OnEnter", function(self)
-            if self.abilityID and GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(self.abilityName or ("Ability " .. self.abilityID))
-                if self.abilityDesc then GameTooltip:AddLine(self.abilityDesc, 1, 1, 1, true) end
-                GameTooltip:Show()
+            if self.abilityID then
+                local pet = PetCard.currentPet
+                ns.Style.ShowAbilityTooltip(
+                    self,
+                    self.abilityID,
+                    pet and pet.speciesID or nil,
+                    pet and pet.petID or nil,
+                    nil,
+                    "TOP"
+                )
             end
         end)
-        ab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        ab:SetScript("OnLeave", function(self) ns.Style.HideAbilityTooltip(self) end)
         self.abilityButtons[i] = ab
     end
 
     local sourceText = child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    sourceText:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", 0, -58)
+    sourceText:SetPoint("TOPLEFT", abilitiesHeader, "BOTTOMLEFT", 0, -62)
     sourceText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
     sourceText:SetJustifyH("LEFT")
     sourceText:SetWordWrap(true)
@@ -123,16 +129,16 @@ function PetCard:SetPet(pet)
     self.icon:SetTexture(pet.icon or (spInfo and spInfo.icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
     self.nameText:SetText(ns.ColorText(pet.name or (spInfo and spInfo.name) or "Unknown Pet", rarityInfo.hex))
 
-    local breedStr = pet.breedCode and pet.breedCode ~= "" and ("  |cffffd200Breed " .. pet.breedCode .. "|r") or ""
+    local breedTag = (pet.breedCode and pet.breedCode ~= "") and ("  |cffffd200" .. pet.breedCode .. "|r") or ""
     local typeName = petTypeInfo and petTypeInfo.name or "Unknown"
     if pet.isOwned then
-        self.metaText:SetText(string.format("Level %d %s (%s)%s", pet.level or 1, typeName, rarityInfo.name, breedStr))
+        self.metaText:SetText(string.format("Level %d %s (%s)%s", pet.level or 1, typeName, rarityInfo.name, breedTag))
         local line = string.format("Health: |cffffffff%d|r   Power: |cffffffff%d|r   Speed: |cffffffff%d|r",
             pet.maxHealth or 0, pet.power or 0, pet.speed or 0)
         if pet.breedID and (pet.level or 1) < 25 then
             local h25, p25, s25 = ns.Breed:PredictStats(pet.speciesID, pet.breedID, 25, 4)
             if h25 then
-                line = line .. string.format("\n|cffaaaaaaL25 Rare Projection: %d H / %d P / %d S|r", h25, p25, s25)
+                line = line .. string.format("\n|cffaaaaaaL25 Rare: %d H / %d P / %d S|r", h25, p25, s25)
             end
         end
         self.statsText:SetText(line)
