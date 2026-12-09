@@ -793,6 +793,21 @@ assert(PetJournalPrimaryAbilityTooltip.points[1][1] == "BOTTOMLEFT" and PetJourn
 cardAb.scripts.OnLeave(cardAb)
 assert(not PetJournalPrimaryAbilityTooltip:IsShown())
 
+-- Verify Blizzard-style 2-choice ability flyout on LoadoutPanel + instant tooltip refresh on right-click
+local loadAb = ns.LoadoutPanel.cards[1].abilityBtns[1]
+assert(loadAb.flyoutArrow and loadAb.flyoutArrow:IsShown())
+loadAb.scripts.OnClick(loadAb, "LeftButton")
+assert(ns.LoadoutPanel.flyout and ns.LoadoutPanel.flyout:IsShown())
+-- Hover choice 1 inside flyout shows native ability tooltip
+ns.LoadoutPanel.flyout.choices[1].scripts.OnEnter(ns.LoadoutPanel.flyout.choices[1])
+assert(lastAbilityTip and lastAbilityTip.abilityID == 504)
+-- Clicking choice 1 selects ability 504 and closes flyout
+ns.LoadoutPanel.flyout.choices[1].scripts.OnClick(ns.LoadoutPanel.flyout.choices[1])
+assert(slottedAbilities[1][1] == 504 and not ns.LoadoutPanel.flyout:IsShown())
+-- Right-click quick-toggle updates slotted ability AND immediately updates tooltip to the new ability
+loadAb.scripts.OnClick(loadAb, "RightButton")
+assert(slottedAbilities[1][1] == 115 and lastAbilityTip.abilityID == 115)
+
 -- TeamsPanel pooled row reuse: collapse/expand shifts rows between category and team cleanly
 ns.Shell:SetLeftTab("teams")
 ns.TeamsPanel:Refresh()

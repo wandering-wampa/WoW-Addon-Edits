@@ -4,6 +4,139 @@ local LoadoutPanel = {
 }
 ns.LoadoutPanel = LoadoutPanel
 
+function LoadoutPanel:EnsureFlyout()
+    if self.flyout then return self.flyout end
+    local fly = CreateFrame("Frame", "CritterDeckAbilityFlyout", UIParent)
+    fly:SetSize(38, 70)
+    fly:SetFrameStrata("DIALOG")
+    fly:EnableMouse(true)
+    fly:Hide()
+
+    local border = fly:CreateTexture(nil, "BACKGROUND", nil, -2)
+    border:SetAllPoints()
+    border:SetColorTexture(0.75, 0.72, 0.66, 0.95)
+    local inner = fly:CreateTexture(nil, "BACKGROUND", nil, -1)
+    inner:SetPoint("TOPLEFT", 1, -1)
+    inner:SetPoint("BOTTOMRIGHT", -1, 1)
+    inner:SetColorTexture(0.06, 0.06, 0.07, 0.98)
+
+    fly.choices = {}
+    for c = 1, 2 do
+        local btn = CreateFrame("Button", nil, fly)
+        btn:SetSize(30, 30)
+        btn:SetPoint("TOP", fly, "TOP", 0, -4 - (c - 1) * 32)
+        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+
+        local icon = btn:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        btn.icon = icon
+
+        local sel = btn:CreateTexture(nil, "OVERLAY")
+        sel:SetAllPoints()
+        sel:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+        if sel.SetBlendMode then sel:SetBlendMode("ADD") end
+        sel:Hide()
+        btn.selectedTex = sel
+
+        local cover = btn:CreateTexture(nil, "OVERLAY", nil, 1)
+        cover:SetAllPoints()
+        cover:SetColorTexture(0, 0, 0, 0.65)
+        cover:Hide()
+        btn.blackCover = cover
+
+        local reqText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        reqText:SetPoint("CENTER", 0, 0)
+        reqText:SetTextColor(1.0, 0.1, 0.1)
+        reqText:Hide()
+        btn.levelReq = reqText
+
+        btn:SetScript("OnEnter", function(self)
+            if self.abilityID and self.abilityID > 0 then
+                local extra = self.locked and ("|cffff2020Requires Pet Level: " .. tostring(self.reqLevel or "?") .. "|r") or nil
+                ns.Style.ShowAbilityTooltip(self, self.abilityID, self.speciesID, self.petID, extra, "RIGHT")
+            end
+        end)
+        btn:SetScript("OnLeave", function(self) ns.Style.HideAbilityTooltip(self) end)
+        btn:SetScript("OnClick", function(self)
+            if self.locked or not self.abilityID then return end
+            if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+            if C_PetJournal and C_PetJournal.SetAbility then
+                C_PetJournal.SetAbility(fly.slotIndex, fly.tier, self.abilityID)
+            end
+            local ownerBtn = fly.ownerBtn
+            fly:Hide()
+            ns.Style.HideAbilityTooltip(self)
+            LoadoutPanel:Refresh()
+            if ownerBtn and ns.SafeIsMouseOver(ownerBtn) and ownerBtn.abilityID and ownerBtn.abilityID > 0 then
+                ns.Style.ShowAbilityTooltip(ownerBtn, ownerBtn.abilityID, ownerBtn.speciesID, ownerBtn.petID, nil, "RIGHT")
+            end
+        end)
+
+        fly.choices[c] = btn
+    end
+
+    self.flyout = fly
+    return fly
+end
+
+function LoadoutPanel:HideFlyout()
+    if self.flyout then self.flyout:Hide() end
+end
+
+function LoadoutPanel:OpenFlyout(ownerBtn, slotIndex, tier)
+    local fly = self:EnsureFlyout()
+    if fly:IsShown() and fly.ownerBtn == ownerBtn then
+        fly:Hide()
+        return
+    end
+    if not ownerBtn.speciesID then return end
+
+    local list, levels = ns.PetCache:GetSpeciesAbilities(ownerBtn.speciesID)
+    local petLevel = ownerBtn.petLevel or 25
+    fly.ownerBtn = ownerBtn
+    fly.slotIndex = slotIndex
+    fly.tier = tier
+
+    for c = 1, 2 do
+        local idx = (c == 1) and tier or (tier + 3)
+        local abID = list[idx]
+        local reqLvl = levels[idx] or 1
+        local btn = fly.choices[c]
+        btn.abilityID = abID
+        btn.speciesID = ownerBtn.speciesID
+        btn.petID = ownerBtn.petID
+        btn.reqLevel = reqLvl
+        btn.locked = petLevel < reqLvl
+
+        if abID and C_PetJournal and C_PetJournal.GetPetAbilityInfo then
+            local _, aIcon = C_PetJournal.GetPetAbilityInfo(abID)
+            btn.icon:SetTexture(aIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        else
+            btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+        end
+        btn.selectedTex:SetShown(abID ~= nil and abID == ownerBtn.abilityID)
+        btn.blackCover:SetShown(btn.locked)
+        btn.levelReq:SetText(tostring(reqLvl))
+        btn.levelReq:SetShown(btn.locked)
+        btn:SetShown(abID ~= nil)
+    end
+
+    fly:ClearAllPoints()
+    fly:SetPoint("TOP", ownerBtn, "BOTTOM", 0, -2)
+    fly:Show()
+    ns.Style.HideAbilityTooltip(ownerBtn)
+end
+
+-- Close ability flyout when clicking anywhere outside it
+ns:RegisterWoWEvent("GLOBAL_MOUSE_DOWN", function()
+    local fly = LoadoutPanel.flyout
+    if fly and fly:IsShown() then
+        if not ns.SafeIsMouseOver(fly) and not (fly.ownerBtn and ns.SafeIsMouseOver(fly.ownerBtn)) then
+            fly:Hide()
+        end
+    end
+end)
+
 local function CreateSlotCard(parent, slotIndex)
     local card = ns.Style.CreateInset(parent, nil, true)
     card:SetHeight(72)
@@ -79,12 +212,13 @@ local function CreateSlotCard(parent, slotIndex)
     xpBar:SetPoint("TOPLEFT", hpBar, "BOTTOMLEFT", 0, -2)
     card.xpBar = xpBar
 
-    -- 3 clickable ability buttons (right side of loadout card)
+    -- 3 native Blizzard-style ability buttons with flyout arrow & locked-level cover
     card.abilityBtns = {}
     for tier = 1, 3 do
         local ab = CreateFrame("Button", nil, card)
-        ab:SetSize(28, 28)
-        ab:SetPoint("RIGHT", card, "RIGHT", -8 - (3 - tier) * 32, 0)
+        ab:SetSize(29, 29)
+        ab:SetPoint("RIGHT", card, "RIGHT", -8 - (3 - tier) * 33, 2)
+        ab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         ab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
 
         local aIcon = ab:CreateTexture(nil, "ARTWORK")
@@ -96,36 +230,55 @@ local function CreateSlotCard(parent, slotIndex)
         aBorder:SetPoint("BOTTOMRIGHT", 1, -1)
         if aBorder.SetAtlas then aBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
 
-        local badgeBg = ab:CreateTexture(nil, "OVERLAY", nil, 1)
-        badgeBg:SetSize(13, 13)
-        badgeBg:SetPoint("BOTTOMRIGHT", 0, 0)
-        badgeBg:SetColorTexture(0.04, 0.04, 0.05, 0.88)
-        ab.badgeBg = badgeBg
+        local cover = ab:CreateTexture(nil, "OVERLAY", nil, 1)
+        cover:SetAllPoints()
+        cover:SetColorTexture(0, 0, 0, 0.65)
+        cover:Hide()
+        ab.blackCover = cover
 
-        local badge = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        badge:SetPoint("CENTER", badgeBg, "CENTER", 0, 0)
-        ab.badge = badge
+        local reqText = ab:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        reqText:SetPoint("CENTER", 0, 0)
+        reqText:SetTextColor(1.0, 0.1, 0.1)
+        reqText:Hide()
+        ab.levelReq = reqText
 
-        ab:SetScript("OnClick", function(self)
-            if not self.speciesID or (type(InCombatLockdown) == "function" and InCombatLockdown()) then return end
-            local list = ns.PetCache:GetSpeciesAbilities(self.speciesID)
-            local altIdx = (self.choice == 1) and (tier + 3) or tier
-            local newID = list[altIdx]
-            if newID and C_PetJournal and C_PetJournal.SetAbility then
-                C_PetJournal.SetAbility(slotIndex, tier, newID)
-                LoadoutPanel:Refresh()
+        -- Exact Blizzard_PetCollection.xml FlyoutArrow
+        local arrow = ab:CreateTexture(nil, "OVERLAY", nil, 2)
+        arrow:SetSize(23, 11)
+        arrow:SetPoint("BOTTOM", ab, "BOTTOM", 0, -3)
+        arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+        if arrow.SetTexCoord then
+            arrow:SetTexCoord(0.62500000, 0.98437500, 0.82812500, 0.74218750)
+        end
+        ab.flyoutArrow = arrow
+
+        ab:SetScript("OnClick", function(self, mouseBtn)
+            if not self.speciesID or self.locked or (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+                return
+            end
+            if mouseBtn == "RightButton" then
+                -- Quick-swap alternate tier ability & immediately update tooltip in place
+                local list, levels = ns.PetCache:GetSpeciesAbilities(self.speciesID)
+                local altIdx = (self.choice == 1) and (tier + 3) or tier
+                local newID = list[altIdx]
+                local reqLvl = levels[altIdx] or 1
+                if newID and (self.petLevel or 25) >= reqLvl and C_PetJournal and C_PetJournal.SetAbility then
+                    C_PetJournal.SetAbility(slotIndex, tier, newID)
+                    LoadoutPanel:HideFlyout()
+                    LoadoutPanel:Refresh()
+                    ns.Style.ShowAbilityTooltip(self, self.abilityID, self.speciesID, self.petID, nil, "RIGHT")
+                end
+            else
+                LoadoutPanel:OpenFlyout(self, slotIndex, tier)
             end
         end)
         ab:SetScript("OnEnter", function(self)
+            if LoadoutPanel.flyout and LoadoutPanel.flyout:IsShown() then return end
             if self.abilityID and self.abilityID > 0 then
-                ns.Style.ShowAbilityTooltip(
-                    self,
-                    self.abilityID,
-                    self.speciesID,
-                    self.petID,
-                    "|cff66ccffClick to switch tier ability.|r",
-                    "RIGHT"
-                )
+                local extra = self.locked
+                    and ("|cffff2020Requires Pet Level: " .. tostring(self.reqLevel or "?") .. "|r")
+                    or nil
+                ns.Style.ShowAbilityTooltip(self, self.abilityID, self.speciesID, self.petID, extra, "RIGHT")
             end
         end)
         ab:SetScript("OnLeave", function(self) ns.Style.HideAbilityTooltip(self) end)
@@ -134,6 +287,7 @@ local function CreateSlotCard(parent, slotIndex)
     end
 
     clickOverlay:SetScript("OnClick", function(_, button)
+        LoadoutPanel:HideFlyout()
         if button == "LeftButton" and card.pet and ns.Shell then
             ns.Shell:ShowPetCard(card.pet)
         elseif button == "RightButton" and card.pet and MenuUtil and MenuUtil.CreateContextMenu then
@@ -162,6 +316,7 @@ end
 function LoadoutPanel:Create(parent)
     local container = CreateFrame("Frame", nil, parent)
     container:SetHeight(224)
+    container:HookScript("OnHide", function() self:HideFlyout() end)
     self.frame = container
     self.cards = {}
 
@@ -238,13 +393,26 @@ function LoadoutPanel:Refresh()
                 card.xpBar:Hide()
             end
 
+            local spList, spLevels = ns.PetCache:GetSpeciesAbilities(pet.speciesID)
+            local petLevel = pet.level or 1
+
             for tier = 1, 3 do
                 local ab = card.abilityBtns[tier]
                 local abID = info.abilityIDs and info.abilityIDs[tier] or 0
+                if (not abID or abID == 0) and spList[tier] then
+                    abID = spList[tier]
+                end
+                local reqLvl = spLevels[tier] or 1
+                local isLocked = petLevel < reqLvl
+
                 ab.speciesID = pet.speciesID
                 ab.petID = pet.petID
+                ab.petLevel = petLevel
                 ab.abilityID = abID
                 ab.choice = info.abilities and info.abilities[tier] or 1
+                ab.reqLevel = reqLvl
+                ab.locked = isLocked
+
                 if abID and abID > 0 and C_PetJournal and C_PetJournal.GetPetAbilityInfo then
                     local aName, aIcon = C_PetJournal.GetPetAbilityInfo(abID)
                     ab.abilityName = aName
@@ -253,7 +421,11 @@ function LoadoutPanel:Refresh()
                     ab.abilityName = "Ability #" .. tier
                     ab.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
                 end
-                ab.badge:SetText(ab.choice > 0 and tostring(ab.choice) or "")
+
+                ab.blackCover:SetShown(isLocked)
+                ab.levelReq:SetText(tostring(reqLvl))
+                ab.levelReq:SetShown(isLocked)
+                ab.flyoutArrow:SetShown(not isLocked)
                 ab:Show()
             end
         else
