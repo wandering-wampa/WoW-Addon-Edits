@@ -138,7 +138,9 @@ function Toolbar:Create(parent)
     saveBtn:SetPoint("RIGHT", importBtn, "LEFT", -4, 0)
     saveBtn:SetText("Save Team")
     saveBtn:SetScript("OnClick", function()
-        if ns.TeamManager then
+        if ns.OpenTeamEditor then
+            ns.OpenTeamEditor(nil)
+        elseif ns.TeamManager then
             local targetName = ns.SafeUnitName("target")
             local defaultName = targetName or ("Team " .. tostring(ns.GetDB().nextTeamSeq or 1))
             local team = ns.TeamManager:SaveCurrentLoadout(defaultName, { bindCurrentTarget = targetName ~= nil })

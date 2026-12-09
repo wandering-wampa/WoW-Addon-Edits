@@ -51,13 +51,26 @@ local function AcquireRow(parent, idx)
             MenuUtil.CreateContextMenu(self, function(_, root)
                 root:CreateTitle(team.name)
                 root:CreateButton("Load Team", function() ns.TeamManager:LoadTeam(team.id) end)
-                root:CreateButton("Edit Notes / Battle Script", function()
-                    if ns.Shell then ns.Shell:ShowNotesScript(team.id, "script") end
+                root:CreateButton("Edit Team...", function()
+                    if ns.OpenTeamEditor then ns.OpenTeamEditor(team.id) end
+                end)
+                root:CreateButton("Open Notes & Battle Script", function()
+                    ns.OpenNotesWindow(team.id, "notes")
                 end)
                 root:CreateButton("Bind Current Target NPC", function()
                     local ok, msg = ns.Targets:BindCurrentTargetToTeam(team.id)
                     ns.Print(ok and ("Bound " .. tostring(msg) .. " to '" .. team.name .. "'.") or msg)
                 end)
+                local moveMenu = root:CreateButton("Move to Group")
+                for _, g in ipairs(ns.Database:GetGroups()) do
+                    moveMenu:CreateRadio(g.name,
+                        function() return team.groupID == g.id end,
+                        function()
+                            team.groupID = g.id
+                            team.favorite = (g.id == "group:favorites")
+                            ns:Emit("TEAMS_UPDATED", team.id)
+                        end)
+                end
                 root:CreateButton("Export Rematch / Xu-Fu String", function()
                     if ns.OpenExportDialog then ns.OpenExportDialog(team) end
                 end)
@@ -182,9 +195,15 @@ function TeamsPanel:Refresh()
                     row.prefix:SetText(team.favorite and "*" or "")
                     row.prefix:SetTextColor(1, 0.82, 0)
                     row.label:SetText(team.name)
-                    row.label:SetTextColor(1, 1, 1)
+                    -- Rematch convention: trainer-targeted teams in crisp white, general teams in warm gold
+                    if team.targets and #team.targets > 0 then
+                        row.label:SetTextColor(1, 1, 1)
+                    else
+                        row.label:SetTextColor(1, 0.88, 0.45)
+                    end
 
                     local badges = {}
+                    if team.notes and team.notes ~= "" then badges[#badges + 1] = "|cffffcc66N|r" end
                     if team.script and team.script ~= "" then badges[#badges + 1] = "|cff44ddffS|r" end
                     if team.targets and #team.targets > 0 then badges[#badges + 1] = "|cffffd200T|r" end
                     local wr = team.winRecord

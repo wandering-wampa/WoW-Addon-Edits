@@ -76,41 +76,61 @@ function Shell:BuildWorkspace(parent)
     toolbar:SetPoint("TOPLEFT", rightCol, "TOPLEFT", 0, 0)
     toolbar:SetPoint("TOPRIGHT", rightCol, "TOPRIGHT", 0, 0)
 
+    -- Slim Active Team banner (keeps Team Notes, Script & Edit attached to the team, NOT mixed with Pet Card!)
+    local teamBar = CreateFrame("Frame", nil, rightCol)
+    teamBar:SetHeight(22)
+    teamBar:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -4)
+    teamBar:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -4)
+    ws.teamBar = teamBar
+
+    local activeTeamLabel = teamBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    activeTeamLabel:SetPoint("LEFT", teamBar, "LEFT", 2, 0)
+    activeTeamLabel:SetPoint("RIGHT", teamBar, "RIGHT", -166, 0)
+    activeTeamLabel:SetJustifyH("LEFT")
+    self.activeTeamLabel = activeTeamLabel
+
+    local scriptBtn = CreateFrame("Button", nil, teamBar, "UIPanelButtonTemplate")
+    scriptBtn:SetSize(52, 20)
+    scriptBtn:SetPoint("RIGHT", teamBar, "RIGHT", 0, 0)
+    scriptBtn:SetText("Script")
+    scriptBtn:SetScript("OnClick", function()
+        local active = ns.TeamManager and ns.TeamManager:GetActiveTeam()
+        ns.OpenNotesWindow(active and active.id or ns.TeamsPanel.selectedTeamID, "script")
+    end)
+    self.activeScriptBtn = scriptBtn
+
+    local notesBtn = CreateFrame("Button", nil, teamBar, "UIPanelButtonTemplate")
+    notesBtn:SetSize(52, 20)
+    notesBtn:SetPoint("RIGHT", scriptBtn, "LEFT", -3, 0)
+    notesBtn:SetText("Notes")
+    notesBtn:SetScript("OnClick", function()
+        local active = ns.TeamManager and ns.TeamManager:GetActiveTeam()
+        ns.OpenNotesWindow(active and active.id or ns.TeamsPanel.selectedTeamID, "notes")
+    end)
+    self.activeNotesBtn = notesBtn
+
+    local editBtn = CreateFrame("Button", nil, teamBar, "UIPanelButtonTemplate")
+    editBtn:SetSize(48, 20)
+    editBtn:SetPoint("RIGHT", notesBtn, "LEFT", -3, 0)
+    editBtn:SetText("Edit")
+    editBtn:SetScript("OnClick", function()
+        local active = ns.TeamManager and ns.TeamManager:GetActiveTeam()
+        ns.OpenTeamEditor(active and active.id or ns.TeamsPanel.selectedTeamID)
+    end)
+    self.activeEditBtn = editBtn
+
     local loadout = ns.LoadoutPanel:Create(rightCol)
-    loadout:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -6)
-    loadout:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -6)
+    loadout:SetPoint("TOPLEFT", teamBar, "BOTTOMLEFT", 0, -4)
+    loadout:SetPoint("TOPRIGHT", teamBar, "BOTTOMRIGHT", 0, -4)
 
-    -- Detail sub-tabs (Pet Card | Team Notes & Script)
-    local detailBar = CreateFrame("Frame", nil, rightCol)
-    detailBar:SetHeight(22)
-    detailBar:SetPoint("TOPLEFT", loadout, "BOTTOMLEFT", 0, -6)
-    detailBar:SetPoint("TOPRIGHT", loadout, "BOTTOMRIGHT", 0, -6)
+    -- Full-height native Pet Card directly below the 3 Battle Pet Slots (no awkward Notes sub-tab!)
+    local petCard = ns.PetCard:Create(rightCol)
+    petCard:SetPoint("TOPLEFT", loadout, "BOTTOMLEFT", 0, -6)
+    petCard:SetPoint("BOTTOMRIGHT", rightCol, "BOTTOMRIGHT", 0, 0)
 
-    local cardTab = ns.Style.CreateTabButton(detailBar, "Pet Card", 84, 20)
-    cardTab:SetPoint("LEFT", detailBar, "LEFT", 0, 0)
-    cardTab:SetScript("OnClick", function() self:SetDetailTab("card") end)
-    self.cardTab = cardTab
-
-    local notesTab = ns.Style.CreateTabButton(detailBar, "Team Notes & Script", 132, 20)
-    notesTab:SetPoint("LEFT", cardTab, "RIGHT", 4, 0)
-    notesTab:SetScript("OnClick", function() self:SetDetailTab("notes") end)
-    self.notesTab = notesTab
-
-    local detailBody = CreateFrame("Frame", nil, rightCol)
-    detailBody:SetPoint("TOPLEFT", detailBar, "BOTTOMLEFT", 0, -2)
-    detailBody:SetPoint("BOTTOMRIGHT", rightCol, "BOTTOMRIGHT", 0, 0)
-
-    local petCard = ns.PetCard:Create(detailBody)
-    petCard:SetAllPoints(detailBody)
-    local notesDrawer = ns.NotesScriptDrawer:Create(detailBody)
-    notesDrawer:SetAllPoints(detailBody)
-    notesDrawer:Hide()
-
-    self.detailPanels = { card = petCard, notes = notesDrawer }
     self.workspace = ws
-
     self:SetLeftTab("pets")
-    self:SetDetailTab("card")
+    self:RefreshActiveTeamBar()
     return ws
 end
 
@@ -211,35 +231,42 @@ function Shell:SetLeftTab(tabID)
     self:RefreshAll()
 end
 
-function Shell:SetDetailTab(tabID)
-    self.activeDetail = tabID
-    if self.cardTab then self.cardTab:SetActive(tabID == "card") end
-    if self.notesTab then self.notesTab:SetActive(tabID == "notes") end
-    for id, panel in pairs(self.detailPanels or {}) do
-        panel:SetShown(id == tabID)
+function Shell:RefreshActiveTeamBar()
+    if not self.activeTeamLabel then return end
+    local team = ns.TeamManager and ns.TeamManager:GetActiveTeam()
+    if team then
+        local hasTarget = team.targets and #team.targets > 0
+        self.activeTeamLabel:SetText((hasTarget and "|cffffffff" or "|cffffd200") .. team.name .. "|r")
+        self.activeNotesBtn:SetEnabled(true)
+        self.activeScriptBtn:SetEnabled(true)
+        self.activeEditBtn:SetEnabled(true)
+    else
+        self.activeTeamLabel:SetText("|cffaaaaaaNo Saved Team Loaded|r")
+        local hasSel = ns.TeamsPanel and ns.TeamsPanel.selectedTeamID ~= nil
+        self.activeNotesBtn:SetEnabled(hasSel)
+        self.activeScriptBtn:SetEnabled(hasSel)
+        self.activeEditBtn:SetEnabled(hasSel)
     end
 end
 
 function Shell:ShowPetCard(pet)
     ns.PetCard:SetPet(pet)
-    self:SetDetailTab("card")
 end
 
 function Shell:ShowNotesScript(teamID, subMode)
-    ns.NotesScriptDrawer:SetTeam(teamID)
-    if subMode then ns.NotesScriptDrawer:SetMode(subMode) end
-    self:SetDetailTab("notes")
+    ns.OpenNotesWindow(teamID, subMode)
 end
 
 function Shell:SelectTeam(teamID)
     ns.TeamsPanel.selectedTeamID = teamID
     ns.NotesScriptDrawer:SetTeam(teamID)
-    self:SetDetailTab("notes")
+    self:RefreshActiveTeamBar()
     ns.TeamsPanel:Refresh()
 end
 
 function Shell:RefreshAll()
     ns.LoadoutPanel:Refresh()
+    self:RefreshActiveTeamBar()
     if ns.PetCard and not ns.PetCard.currentPet and ns.LoadoutPanel.cards[1] and ns.LoadoutPanel.cards[1].pet then
         ns.PetCard:SetPet(ns.LoadoutPanel.cards[1].pet)
     end
@@ -253,6 +280,9 @@ function Shell:RefreshAll()
         ns.TargetsPanel:Refresh()
     end
 end
+
+ns:On("ACTIVE_TEAM_CHANGED", function() Shell:RefreshActiveTeamBar() end)
+ns:On("TEAMS_UPDATED", function() Shell:RefreshActiveTeamBar() end)
 
 function ns.ToggleStandalone()
     local f = Shell:EnsureStandaloneFrame()

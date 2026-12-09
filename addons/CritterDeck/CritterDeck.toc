@@ -30,6 +30,7 @@ UI\PetListPanel.lua
 UI\TeamsPanel.lua
 UI\QueuePanel.lua
 UI\TargetsPanel.lua
+UI\TeamEditorDialog.lua
 UI\ImportExportDialog.lua
 UI\Shell.lua
 UI\JournalDock.lua

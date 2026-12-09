@@ -897,6 +897,30 @@ ns.Database:ToggleGroupCollapsed("group:xufu")
 ns.Database:ToggleGroupCollapsed("group:xufu")
 assert(ns.TeamsPanel.rows[1].kind == "category" and ns.TeamsPanel.rows[1].catLeft:IsShown())
 
+-- Verify dedicated floating Notes & Script window (decoupled from PetCard!), TeamEditorDialog, and Expansion Trainer directory
+assert(ns.Shell.cardTab == nil and ns.Shell.notesTab == nil, "PetCard must not share a sub-tab bar with Team Notes")
+assert(ns.Shell.activeNotesBtn and ns.Shell.activeScriptBtn and ns.Shell.activeEditBtn)
+ns.Shell.activeNotesBtn.scripts.OnClick()
+assert(ns.NotesScriptDrawer.frame and ns.NotesScriptDrawer.frame:IsShown())
+assert(ns.NotesScriptDrawer.frame.TitleContainer.TitleText:GetText():find("Deebs, Tyri and Puzzle", 1, true))
+ns.NotesScriptDrawer.frame:Hide()
+
+-- TeamEditorDialog: create new group, set Slot 3 to leveling, save a trainer team
+ns.OpenTeamEditor(nil, { npcID = 64330, name = "Julia Stevens" })
+assert(ns.TeamEditorDialog.frame and ns.TeamEditorDialog.frame:IsShown())
+ns.TeamEditorDialog.frame.newGrpBox:SetText("Eastern Kingdoms")
+ns.TeamEditorDialog.frame.addGrpBtn.scripts.OnClick()
+ns.TeamEditorDialog.frame.slotBtns[3].scripts.OnClick() -- pet -> leveling
+ns.TeamEditorDialog.frame.minHPBox:SetText("400")
+local editorSaved = ns.TeamEditorDialog:Submit(false)
+assert(editorSaved and editorSaved.name == "Julia Stevens" and editorSaved.targets[1] == 64330)
+assert(editorSaved.pets[3].slotType == "leveling" and editorSaved.preferences.minHP == 400)
+
+-- Pre-populated Targets directory groups bound trainers + Blizzard DB2 regions
+ns.Shell:SetLeftTab("targets")
+local dir = ns.TargetsPanel:BuildDirectory()
+assert(#dir >= 2 and dir[1].name == "Saved Trainer Teams")
+
 -- ImportExportDialog live preview + confirm import
 ns.OpenImportDialog("New Strategy::21151GR:ZL:ZI:")
 assert(ns.ImportExportDialog.frame:IsShown() and ns.ImportExportDialog.frame.actionBtn.enabled)

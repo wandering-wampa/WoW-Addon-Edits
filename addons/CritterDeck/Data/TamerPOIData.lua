@@ -5,152 +5,152 @@ local _, ns = ...
 -- Indexed by uiMapID -> list of { id, kind='tamer'|'stable', name, desc, x, y }
 ns.TAMER_POIS = {
     [1] = {
-        { id = 3008, kind = "tamer", name = "Dagra the Fierce", desc = "Master Pet Tamer", x = 0.2275, y = 0.5759 },
-        { id = 3007, kind = "tamer", name = "Zunta", desc = "Aspiring Pet Tamer", x = 0.4385, y = 0.2886 },
+        { id = 3008, kind = "tamer", name = "Dagra the Fierce", desc = "Master Pet Tamer", zone = "Durotar", region = "Kalimdor", x = 0.2275, y = 0.5759 },
+        { id = 3007, kind = "tamer", name = "Zunta", desc = "Aspiring Pet Tamer", zone = "Durotar", region = "Kalimdor", x = 0.4385, y = 0.2886 },
     },
     [23] = {
-        { id = 3020, kind = "tamer", name = "Deiza Plaguehorn", desc = "Master Pet Tamer", x = 0.6651, y = 0.5688 },
+        { id = 3020, kind = "tamer", name = "Deiza Plaguehorn", desc = "Master Pet Tamer", zone = "Eastern Plaguelands", region = "Eastern Kingdoms", x = 0.6651, y = 0.5688 },
     },
     [26] = {
-        { id = 3019, kind = "tamer", name = "David Kosse", desc = "Master Pet Tamer", x = 0.6299, y = 0.5459 },
+        { id = 3019, kind = "tamer", name = "David Kosse", desc = "Master Pet Tamer", zone = "The Hinterlands", region = "Eastern Kingdoms", x = 0.6299, y = 0.5459 },
     },
     [32] = {
-        { id = 3021, kind = "tamer", name = "Kortas Darkhammer", desc = "Master Pet Tamer", x = 0.3530, y = 0.2776 },
+        { id = 3021, kind = "tamer", name = "Kortas Darkhammer", desc = "Master Pet Tamer", zone = "Searing Gorge", region = "Eastern Kingdoms", x = 0.3530, y = 0.2776 },
     },
     [36] = {
-        { id = 3023, kind = "tamer", name = "Durin Darkhammer", desc = "Master Pet Tamer", x = 0.2554, y = 0.4750 },
+        { id = 3023, kind = "tamer", name = "Durin Darkhammer", desc = "Master Pet Tamer", zone = "Burning Steppes", region = "Eastern Kingdoms", x = 0.2554, y = 0.4750 },
     },
     [37] = {
-        { id = 2999, kind = "tamer", name = "Old Macdonald", desc = "Master Pet Tamer", x = 0.1869, y = 0.8174 },
+        { id = 2999, kind = "tamer", name = "Old Macdonald", desc = "Master Pet Tamer", zone = "Elwynn Forest", region = "Eastern Kingdoms", x = 0.1869, y = 0.8174 },
     },
     [42] = {
-        { id = 3024, kind = "tamer", name = "Lydia Accoste", desc = "Grand Master Pet Tamer", x = 0.4005, y = 0.7646 },
+        { id = 3024, kind = "tamer", name = "Lydia Accoste", desc = "Grand Master Pet Tamer", zone = "Deadwind Pass", region = "Eastern Kingdoms", x = 0.4005, y = 0.7646 },
     },
     [47] = {
-        { id = 3004, kind = "tamer", name = "Eric Davidson", desc = "Master Pet Tamer", x = 0.1985, y = 0.4507 },
-        { id = 2998, kind = "tamer", name = "Julia Stevens", desc = "Aspiring Pet Tamer", x = 0.2755, y = 0.0886 },
+        { id = 3004, kind = "tamer", name = "Eric Davidson", desc = "Master Pet Tamer", zone = "Duskwood", region = "Eastern Kingdoms", x = 0.1985, y = 0.4507 },
+        { id = 2998, kind = "tamer", name = "Julia Stevens", desc = "Aspiring Pet Tamer", zone = "Duskwood", region = "Eastern Kingdoms", x = 0.2755, y = 0.0886 },
     },
     [49] = {
-        { id = 3003, kind = "tamer", name = "Lindsay", desc = "Master Pet Tamer", x = 0.3330, y = 0.5258 },
+        { id = 3003, kind = "tamer", name = "Lindsay", desc = "Master Pet Tamer", zone = "Redridge Mountains", region = "Eastern Kingdoms", x = 0.3330, y = 0.5258 },
     },
     [50] = {
-        { id = 3005, kind = "tamer", name = "Steven Lisbane", desc = "Master Pet Tamer", x = 0.4600, y = 0.4045 },
+        { id = 3005, kind = "tamer", name = "Steven Lisbane", desc = "Master Pet Tamer", zone = "Northern Stranglethorn", region = "Eastern Kingdoms", x = 0.4600, y = 0.4045 },
     },
     [51] = {
-        { id = 3022, kind = "tamer", name = "Everessa", desc = "Master Pet Tamer", x = 0.7682, y = 0.4150 },
+        { id = 3022, kind = "tamer", name = "Everessa", desc = "Master Pet Tamer", zone = "Swamp of Sorrows", region = "Eastern Kingdoms", x = 0.7682, y = 0.4150 },
     },
     [63] = {
-        { id = 3009, kind = "tamer", name = "Analynn", desc = "Master Pet Tamer", x = 0.2020, y = 0.2955 },
+        { id = 3009, kind = "tamer", name = "Analynn", desc = "Master Pet Tamer", zone = "Ashenvale", region = "Kalimdor", x = 0.2020, y = 0.2955 },
     },
     [64] = {
-        { id = 3014, kind = "tamer", name = "Grazzle the Great", desc = "Master Pet Tamer", x = 0.7657, y = 0.2343 },
-        { id = 3015, kind = "tamer", name = "Kela Grimtotem", desc = "Master Pet Tamer", x = 0.3188, y = 0.3294 },
+        { id = 3014, kind = "tamer", name = "Grazzle the Great", desc = "Master Pet Tamer", zone = "Thousand Needles", region = "Kalimdor", x = 0.7657, y = 0.2343 },
+        { id = 3015, kind = "tamer", name = "Kela Grimtotem", desc = "Master Pet Tamer", zone = "Thousand Needles", region = "Kalimdor", x = 0.3188, y = 0.3294 },
     },
     [65] = {
-        { id = 3010, kind = "tamer", name = "Zonya the Sadist", desc = "Master Pet Tamer", x = 0.5965, y = 0.7158 },
+        { id = 3010, kind = "tamer", name = "Zonya the Sadist", desc = "Master Pet Tamer", zone = "Stonetalon Mountains", region = "Kalimdor", x = 0.5965, y = 0.7158 },
     },
     [66] = {
-        { id = 3011, kind = "tamer", name = "Merda Stronghoof", desc = "Master Pet Tamer", x = 0.5711, y = 0.4569 },
+        { id = 3011, kind = "tamer", name = "Merda Stronghoof", desc = "Master Pet Tamer", zone = "Desolace", region = "Kalimdor", x = 0.5711, y = 0.4569 },
     },
     [69] = {
-        { id = 3013, kind = "tamer", name = "Traitor Gluk", desc = "Master Pet Tamer", x = 0.5975, y = 0.4964 },
+        { id = 3013, kind = "tamer", name = "Traitor Gluk", desc = "Master Pet Tamer", zone = "Feralas", region = "Kalimdor", x = 0.5975, y = 0.4964 },
     },
     [70] = {
-        { id = 3012, kind = "tamer", name = "Cassandra Kaboom", desc = "Master Pet Tamer", x = 0.1157, y = 0.4784 },
+        { id = 3012, kind = "tamer", name = "Cassandra Kaboom", desc = "Master Pet Tamer", zone = "Dustwallow Marsh", region = "Kalimdor", x = 0.1157, y = 0.4784 },
     },
     [77] = {
-        { id = 3016, kind = "tamer", name = "Zoltan", desc = "Master Pet Tamer", x = 0.3995, y = 0.5657 },
+        { id = 3016, kind = "tamer", name = "Zoltan", desc = "Master Pet Tamer", zone = "Felwood", region = "Kalimdor", x = 0.3995, y = 0.5657 },
     },
     [80] = {
-        { id = 3017, kind = "tamer", name = "Elena Flutterfly", desc = "Master Pet Tamer", x = 0.4613, y = 0.6027 },
+        { id = 3017, kind = "tamer", name = "Elena Flutterfly", desc = "Master Pet Tamer", zone = "Moonglade", region = "Kalimdor", x = 0.4613, y = 0.6027 },
     },
     [100] = {
-        { id = 3025, kind = "tamer", name = "Nicki Tinytech", desc = "Master Pet Tamer", x = 0.6431, y = 0.4930 },
+        { id = 3025, kind = "tamer", name = "Nicki Tinytech", desc = "Master Pet Tamer", zone = "Hellfire Peninsula", region = "Outland", x = 0.6431, y = 0.4930 },
     },
     [102] = {
-        { id = 3026, kind = "tamer", name = "Ras'an", desc = "Master Pet Tamer", x = 0.1725, y = 0.5052 },
+        { id = 3026, kind = "tamer", name = "Ras'an", desc = "Master Pet Tamer", zone = "Zangarmarsh", region = "Outland", x = 0.1725, y = 0.5052 },
     },
     [108] = {
-        { id = 3029, kind = "tamer", name = "Bloodknight Antari", desc = "Grand Master Pet Tamer", x = 0.8401, y = 0.6887 },
-        { id = 3027, kind = "tamer", name = "Narrok", desc = "Master Pet Tamer", x = 0.0289, y = 0.2164 },
+        { id = 3029, kind = "tamer", name = "Bloodknight Antari", desc = "Grand Master Pet Tamer", zone = "Terokkar Forest", region = "Outland", x = 0.8401, y = 0.6887 },
+        { id = 3027, kind = "tamer", name = "Narrok", desc = "Master Pet Tamer", zone = "Terokkar Forest", region = "Outland", x = 0.0289, y = 0.2164 },
     },
     [111] = {
-        { id = 3028, kind = "tamer", name = "Morulu the Elder", desc = "Master Pet Tamer", x = 0.5875, y = 0.7006 },
+        { id = 3028, kind = "tamer", name = "Morulu the Elder", desc = "Master Pet Tamer", zone = "Shattrath City", region = "Outland", x = 0.5875, y = 0.7006 },
     },
     [115] = {
-        { id = 3032, kind = "tamer", name = "Orkut Dragonwaste", desc = "Master Pet Tamer", x = 0.5902, y = 0.7706 },
+        { id = 3032, kind = "tamer", name = "Orkut Dragonwaste", desc = "Master Pet Tamer", zone = "Dragonblight", region = "Northrend", x = 0.5902, y = 0.7706 },
     },
     [117] = {
-        { id = 3030, kind = "tamer", name = "Beegle Blastfuse", desc = "Master Pet Tamer", x = 0.2861, y = 0.3388 },
+        { id = 3030, kind = "tamer", name = "Beegle Blastfuse", desc = "Master Pet Tamer", zone = "Howling Fjord", region = "Northrend", x = 0.2861, y = 0.3388 },
     },
     [121] = {
-        { id = 3033, kind = "tamer", name = "Gutretch", desc = "Master Pet Tamer", x = 0.1323, y = 0.6679 },
+        { id = 3033, kind = "tamer", name = "Gutretch", desc = "Master Pet Tamer", zone = "Zul'Drak", region = "Northrend", x = 0.1323, y = 0.6679 },
     },
     [127] = {
-        { id = 3031, kind = "tamer", name = "Nearly Headless Jacob", desc = "Master Pet Tamer", x = 0.5012, y = 0.5895 },
+        { id = 3031, kind = "tamer", name = "Nearly Headless Jacob", desc = "Master Pet Tamer", zone = "Crystalsong Forest", region = "Northrend", x = 0.5012, y = 0.5895 },
     },
     [170] = {
-        { id = 3034, kind = "tamer", name = "Major Payne", desc = "Grand Master Pet Tamer", x = 0.6003, y = 0.8859 },
+        { id = 3034, kind = "tamer", name = "Major Payne", desc = "Grand Master Pet Tamer", zone = "Hrothgar's Landing", region = "Northrend", x = 0.6003, y = 0.8859 },
     },
     [198] = {
-        { id = 3035, kind = "tamer", name = "Brok", desc = "Master Pet Tamer", x = 0.6136, y = 0.3271 },
-        { id = 3018, kind = "tamer", name = "Stone Cold Trixxy", desc = "Grand Master Pet Tamer", x = 0.9654, y = 0.0167 },
+        { id = 3035, kind = "tamer", name = "Brok", desc = "Master Pet Tamer", zone = "Mount Hyjal", region = "Kalimdor", x = 0.6136, y = 0.3271 },
+        { id = 3018, kind = "tamer", name = "Stone Cold Trixxy", desc = "Grand Master Pet Tamer", zone = "Mount Hyjal", region = "Kalimdor", x = 0.9654, y = 0.0167 },
     },
     [207] = {
-        { id = 3036, kind = "tamer", name = "Bordin Steadyfist", desc = "Master Pet Tamer", x = 0.4987, y = 0.5705 },
+        { id = 3036, kind = "tamer", name = "Bordin Steadyfist", desc = "Master Pet Tamer", zone = "Deepholm", region = "The Maelstrom", x = 0.4987, y = 0.5705 },
     },
     [210] = {
-        { id = 3006, kind = "tamer", name = "Bill Buckler", desc = "Master Pet Tamer", x = 0.5147, y = 0.7339 },
+        { id = 3006, kind = "tamer", name = "Bill Buckler", desc = "Master Pet Tamer", zone = "The Cape of Stranglethorn", region = "Eastern Kingdoms", x = 0.5147, y = 0.7339 },
     },
     [241] = {
-        { id = 3037, kind = "tamer", name = "Goz Banefury", desc = "Master Pet Tamer", x = 0.5659, y = 0.5679 },
+        { id = 3037, kind = "tamer", name = "Goz Banefury", desc = "Master Pet Tamer", zone = "Twilight Highlands", region = "Eastern Kingdoms", x = 0.5659, y = 0.5679 },
     },
     [249] = {
-        { id = 3038, kind = "tamer", name = "Obalis", desc = "Grand Master Pet Tamer", x = 0.5656, y = 0.4200 },
-        { id = 6570, kind = "tamer", name = "Obalis", desc = "Grand Master Pet Tamer", x = 0.5444, y = 0.3761 },
+        { id = 3038, kind = "tamer", name = "Obalis", desc = "Grand Master Pet Tamer", zone = "Uldum", region = "Kalimdor", x = 0.5656, y = 0.4200 },
+        { id = 6570, kind = "tamer", name = "Obalis", desc = "Grand Master Pet Tamer", zone = "Uldum", region = "Kalimdor", x = 0.5444, y = 0.3761 },
     },
     [371] = {
-        { id = 3039, kind = "tamer", name = "Hyuna of the Shrines", desc = "Grand Master Pet Tamer", x = 0.4796, y = 0.5417 },
+        { id = 3039, kind = "tamer", name = "Hyuna of the Shrines", desc = "Grand Master Pet Tamer", zone = "The Jade Forest", region = "Pandaria", x = 0.4796, y = 0.5417 },
     },
     [376] = {
-        { id = 3040, kind = "tamer", name = "Farmer Nishi", desc = "Grand Master Pet Tamer", x = 0.4607, y = 0.4368 },
+        { id = 3040, kind = "tamer", name = "Farmer Nishi", desc = "Grand Master Pet Tamer", zone = "Valley of the Four Winds", region = "Pandaria", x = 0.4607, y = 0.4368 },
     },
     [379] = {
-        { id = 3047, kind = "tamer", name = "Whispering Pandaren Spirit", desc = "Grand Master Pet Tamer", x = 0.8637, y = 0.8731 },
+        { id = 3047, kind = "tamer", name = "Whispering Pandaren Spirit", desc = "Grand Master Pet Tamer", zone = "Kun-Lai Summit", region = "Pandaria", x = 0.8637, y = 0.8731 },
     },
     [388] = {
-        { id = 3049, kind = "tamer", name = "Burning Pandaren Spirit", desc = "Grand Master Pet Tamer", x = 0.5714, y = 0.4210 },
-        { id = 3042, kind = "tamer", name = "Courageous Yon", desc = "Grand Master Pet Tamer", x = 0.7805, y = 0.5254 },
-        { id = 3043, kind = "tamer", name = "Seeker Zusshi", desc = "Grand Master Pet Tamer", x = 0.3632, y = 0.5221 },
+        { id = 3049, kind = "tamer", name = "Burning Pandaren Spirit", desc = "Grand Master Pet Tamer", zone = "Townlong Steppes", region = "Pandaria", x = 0.5714, y = 0.4210 },
+        { id = 3042, kind = "tamer", name = "Courageous Yon", desc = "Grand Master Pet Tamer", zone = "Townlong Steppes", region = "Pandaria", x = 0.7805, y = 0.5254 },
+        { id = 3043, kind = "tamer", name = "Seeker Zusshi", desc = "Grand Master Pet Tamer", zone = "Townlong Steppes", region = "Pandaria", x = 0.3632, y = 0.5221 },
     },
     [418] = {
-        { id = 3050, kind = "tamer", name = "Flowing Pandaren Spirit", desc = "Grand Master Pet Tamer", x = 0.0171, y = 0.5106 },
-        { id = 3041, kind = "tamer", name = "Mo'ruk", desc = "Grand Master Pet Tamer", x = 0.6224, y = 0.4591 },
+        { id = 3050, kind = "tamer", name = "Flowing Pandaren Spirit", desc = "Grand Master Pet Tamer", zone = "Krasarang Wilds", region = "Pandaria", x = 0.0171, y = 0.5106 },
+        { id = 3041, kind = "tamer", name = "Mo'ruk", desc = "Grand Master Pet Tamer", zone = "Krasarang Wilds", region = "Pandaria", x = 0.6224, y = 0.4591 },
     },
     [422] = {
-        { id = 3044, kind = "tamer", name = "Wastewalker Shu", desc = "Grand Master Pet Tamer", x = 0.5510, y = 0.3757 },
+        { id = 3044, kind = "tamer", name = "Wastewalker Shu", desc = "Grand Master Pet Tamer", zone = "Dread Wastes", region = "Pandaria", x = 0.5510, y = 0.3757 },
     },
     [433] = {
-        { id = 6571, kind = "tamer", name = "Aki the Chosen", desc = "Grand Master Pet Tamer", x = 0.2499, y = 0.2255 },
+        { id = 6571, kind = "tamer", name = "Aki the Chosen", desc = "Grand Master Pet Tamer", zone = "The Veiled Stair", region = "Pandaria", x = 0.2499, y = 0.2255 },
     },
     [525] = {
-        { id = 4578, kind = "tamer", name = "Gargra", desc = "Grand Master Pet Tamer", x = 0.6859, y = 0.6476 },
+        { id = 4578, kind = "tamer", name = "Gargra", desc = "Grand Master Pet Tamer", zone = "Frostfire Ridge", region = "Draenor", x = 0.6859, y = 0.6476 },
     },
     [534] = {
-        { id = 4581, kind = "tamer", name = "Cymre Brightblade", desc = "Grand Master Pet Tamer", x = 0.1557, y = 0.0542 },
+        { id = 4581, kind = "tamer", name = "Cymre Brightblade", desc = "Grand Master Pet Tamer", zone = "Tanaan Jungle", region = "Draenor", x = 0.1557, y = 0.0542 },
     },
     [535] = {
-        { id = 4582, kind = "tamer", name = "Taralune", desc = "Grand Master Pet Tamer", x = 0.4910, y = 0.8036 },
+        { id = 4582, kind = "tamer", name = "Taralune", desc = "Grand Master Pet Tamer", zone = "Talador", region = "Draenor", x = 0.4910, y = 0.8036 },
     },
     [542] = {
-        { id = 4577, kind = "tamer", name = "Ashlei", desc = "Grand Master Pet Tamer", x = 0.9512, y = 0.0295 },
-        { id = 4579, kind = "tamer", name = "Vesharr", desc = "Grand Master Pet Tamer", x = 0.4629, y = 0.4532 },
+        { id = 4577, kind = "tamer", name = "Ashlei", desc = "Grand Master Pet Tamer", zone = "Spires of Arak", region = "Draenor", x = 0.9512, y = 0.0295 },
+        { id = 4579, kind = "tamer", name = "Vesharr", desc = "Grand Master Pet Tamer", zone = "Spires of Arak", region = "Draenor", x = 0.4629, y = 0.4532 },
     },
     [550] = {
-        { id = 4580, kind = "tamer", name = "Tarr the Terrible", desc = "Grand Master Pet Tamer", x = 0.5623, y = 0.0980 },
+        { id = 4580, kind = "tamer", name = "Tarr the Terrible", desc = "Grand Master Pet Tamer", zone = "Nagrand", region = "Draenor", x = 0.5623, y = 0.0980 },
     },
     [1530] = {
-        { id = 3045, kind = "tamer", name = "Aki the Chosen", desc = "Grand Master Pet Tamer", x = 0.3110, y = 0.7217 },
-        { id = 3048, kind = "tamer", name = "Thundering Pandaren Spirit", desc = "Grand Master Pet Tamer", x = 0.6766, y = 0.1170 },
+        { id = 3045, kind = "tamer", name = "Aki the Chosen", desc = "Grand Master Pet Tamer", zone = "Vale of Eternal Blossoms", region = "Pandaria", x = 0.3110, y = 0.7217 },
+        { id = 3048, kind = "tamer", name = "Thundering Pandaren Spirit", desc = "Grand Master Pet Tamer", zone = "Vale of Eternal Blossoms", region = "Pandaria", x = 0.6766, y = 0.1170 },
     },
 }

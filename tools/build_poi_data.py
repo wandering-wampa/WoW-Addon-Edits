@@ -47,6 +47,20 @@ def main() -> None:
         if r3 > r0 and r4 > r1:
             by_cont.setdefault(cid, []).append((uid, m["Name_lang"], r0, r1, r3, r4, (r3 - r0) * (r4 - r1)))
 
+    # Helper to resolve continent/region name by walking UiMap ParentUiMapID
+    def get_continent_name(uid: int) -> str:
+        cur = maps.get(uid)
+        seen = set()
+        while cur and int(cur["ID"]) not in seen:
+            seen.add(int(cur["ID"]))
+            if int(cur["Type"]) == 2:  # Continent
+                return (cur.get("Name_lang") or "Other").strip()
+            pid = int(cur.get("ParentUiMapID") or 0)
+            if pid <= 0:
+                break
+            cur = maps.get(pid)
+        return "Other"
+
     by_map: dict[int, list[dict]] = {}
     total = 0
     for p in pois:
@@ -89,6 +103,8 @@ def main() -> None:
             "kind": kind,
             "name": name,
             "desc": desc,
+            "zone": zname,
+            "region": get_continent_name(uid),
             "x": round(mx, 4),
             "y": round(my, 4),
         })
@@ -108,6 +124,7 @@ def main() -> None:
             lines.append(
                 f'        {{ id = {item["id"]}, kind = "{item["kind"]}", '
                 f'name = "{lua_escape(item["name"])}", desc = "{lua_escape(item["desc"])}", '
+                f'zone = "{lua_escape(item["zone"])}", region = "{lua_escape(item["region"])}", '
                 f'x = {item["x"]:.4f}, y = {item["y"]:.4f} }},'
             )
         lines.append("    },")
