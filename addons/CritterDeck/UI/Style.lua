@@ -435,3 +435,76 @@ function Style.HidePetTooltip()
     end
     if GameTooltip then GameTooltip:Hide() end
 end
+
+--- Resolve a pickup-eligible owned battle pet GUID from a pet record or GUID string.
+function Style.GetPickupPetID(petOrID)
+    if type(petOrID) == "string" then
+        if petOrID == "" then return nil end
+        local cached = ns.PetCache and ns.PetCache:GetPetByID(petOrID)
+        if cached and (not cached.isOwned or cached.isRevoked) then
+            return nil
+        end
+        return petOrID
+    elseif type(petOrID) == "table" then
+        if petOrID.isOwned and petOrID.petID and petOrID.petID ~= "" and not petOrID.isRevoked then
+            return petOrID.petID
+        end
+    end
+    return nil
+end
+
+--- Pick up an owned battle pet onto the cursor (for action bars or loadout slots),
+--- matching Blizzard's PetJournalDragButtonMixin:OnDragStart().
+function Style.PickupPet(petOrID)
+    local petID = Style.GetPickupPetID(petOrID)
+    if petID and C_PetJournal and C_PetJournal.PickupPet then
+        C_PetJournal.PickupPet(petID)
+        return true
+    end
+    return false
+end
+
+--- Return the battle pet GUID currently held on the cursor, if any.
+function Style.GetCursorBattlePet()
+    if type(GetCursorInfo) == "function" then
+        local cursorType, petID = GetCursorInfo()
+        if cursorType == "battlepet" and petID and petID ~= "" then
+            return petID
+        end
+    end
+    return nil
+end
+
+--- Insert a battle pet chat link on Shift-click, matching native PetJournal behavior.
+function Style.TryLinkPet(petOrID)
+    if type(IsModifiedClick) ~= "function" or not IsModifiedClick("CHATLINK") then
+        return false
+    end
+    local petID = Style.GetPickupPetID(petOrID)
+    if not petID or not C_PetJournal or not C_PetJournal.GetBattlePetLink then
+        return false
+    end
+    local link = C_PetJournal.GetBattlePetLink(petID)
+    if not link then return false end
+    if ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+        ChatFrameUtil.InsertLink(link)
+        return true
+    elseif type(ChatEdit_InsertLink) == "function" then
+        ChatEdit_InsertLink(link)
+        return true
+    end
+    return false
+end
+
+--- Forward active battle-stone spell targeting to an owned battle pet.
+function Style.TrySpellTargetPet(petOrID)
+    if type(SpellIsTargeting) ~= "function" or not SpellIsTargeting() then
+        return false
+    end
+    local petID = Style.GetPickupPetID(petOrID)
+    if petID and C_PetJournal and C_PetJournal.SpellTargetBattlePet then
+        C_PetJournal.SpellTargetBattlePet(petID)
+        return true
+    end
+    return false
+end

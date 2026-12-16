@@ -11,6 +11,8 @@ local function AcquireRow(parent, idx)
     if row then return row end
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
+    row:RegisterForClicks("LeftButtonUp")
+    row:RegisterForDrag("LeftButton")
     ns.Style.AttachExclusiveHighlights(row)
     ns.Style.AttachRowSeparator(row)
 
@@ -29,6 +31,14 @@ local function AcquireRow(parent, idx)
     status:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     status:SetJustifyH("RIGHT")
     row.status = status
+
+    row:SetScript("OnDragStart", function(self)
+        if not self.speciesID then return end
+        local owned = ns.PetCache:GetOwnedBySpecies(self.speciesID)
+        if owned and owned[1] then
+            ns.Style.PickupPet(owned[1])
+        end
+    end)
 
     row:SetScript("OnClick", function(self)
         if not self.speciesID then return end

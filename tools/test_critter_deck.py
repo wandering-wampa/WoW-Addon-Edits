@@ -51,6 +51,32 @@ superTracked = false
 mapScale = 1.0
 minimapShape = "ROUND"
 messages = {}
+cursorType = nil
+cursorPetID = nil
+lastChatLink = nil
+lastSpellTargetPetID = nil
+spellTargeting = false
+chatLinkModified = false
+
+function GetCursorInfo()
+    return cursorType, cursorPetID
+end
+function ClearCursor()
+    cursorType = nil
+    cursorPetID = nil
+end
+function SpellIsTargeting()
+    return spellTargeting
+end
+function IsModifiedClick(action)
+    return action == "CHATLINK" and chatLinkModified
+end
+ChatFrameUtil = {
+    InsertLink = function(link)
+        lastChatLink = link
+        return true
+    end
+}
 
 -- Explicitly verify Midnight 12.1.5 removal of MouseIsOver global
 MouseIsOver = nil
@@ -236,9 +262,15 @@ function baseMethods:SetOwner(o) self.owner = o end
 function baseMethods:GetOwner() return self.owner end
 function baseMethods:AddLine(line) self.lines = self.lines or {}; self.lines[#self.lines + 1] = line end
 function baseMethods:AddDoubleLine(l, r) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(l) .. " | " .. tostring(r) end
+function baseMethods:RegisterForDrag(...)
+    self.dragButtons = {}
+    for i = 1, select("#", ...) do
+        self.dragButtons[select(i, ...)] = true
+    end
+end
 for _, noop in ipairs({
     "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouse",
-    "EnableMouseWheel", "RegisterForDrag", "RegisterForClicks", "StartMoving", "StopMovingOrSizing",
+    "EnableMouseWheel", "RegisterForClicks", "StartMoving", "StopMovingOrSizing",
     "SetHighlightTexture", "SetJustifyH", "SetWordWrap", "SetMultiLine", "SetAutoFocus",
     "SetFontObject", "SetFocus", "ClearFocus", "HighlightText", "SetToplevel",
     "LockHighlight", "UnlockHighlight"
@@ -418,6 +450,17 @@ C_PetJournal = {
         return c, 3
     end,
     SummonPetByGUID = function(id) lastSummoned = id end,
+    PickupPet = function(id)
+        cursorType = "battlepet"
+        cursorPetID = id
+    end,
+    GetBattlePetLink = function(id)
+        return "|Hbattlepet:" .. tostring(id) .. "|h[Pet]|h"
+    end,
+    SpellTargetBattlePet = function(id)
+        lastSpellTargetPetID = id
+        spellTargeting = false
+    end,
 }
 
 C_Item = { GetItemCount = function() return 12 end }
@@ -939,6 +982,7 @@ ns.Database:ToggleGroupCollapsed("group:xufu")
 assert(ns.TeamsPanel.rows[1].kind == "category" and ns.TeamsPanel.rows[1].catLeft:IsShown())
 
 -- Verify PetList hover tooltip (native SetCompanionPet + breed/L25 Rare comparison) & Teams hover preview
+ns.Shell:SetLeftTab("pets")
 local petRow1 = ns.PetListPanel.rows[1]
 GameTooltip.lines = {}
 petRow1.scripts.OnEnter(petRow1)
@@ -947,6 +991,99 @@ local petTipText = table.concat(GameTooltip.lines or {}, "\n")
 assert(petTipText:find("L25 Rare Breeds", 1, true), "PetList hover tooltip must include L25 Rare breed comparison")
 petRow1.scripts.OnLeave(petRow1)
 assert(not GameTooltip:IsShown())
+
+-- Verify native Blizzard-style pet drag-and-drop (Action Bars & Loadout Slots) across PetList, Loadout, PetCard, Queue, and ZoneTracker
+local ownedRow, unownedRow
+for _, r in ipairs(ns.PetListPanel.rows) do
+    if r:IsShown() and r.pet then
+        if r.pet.isOwned and not ownedRow then ownedRow = r end
+        if not r.pet.isOwned and not unownedRow then unownedRow = r end
+    end
+end
+assert(ownedRow and unownedRow, "Expected both owned and unowned pet rows in PetListPanel")
+assert(ownedRow.dragButtons and ownedRow.dragButtons.LeftButton, "PetList row must register LeftButton drag")
+assert(ownedRow.dragButton and ownedRow.dragButton:IsShown() and ownedRow.dragButton.dragButtons.LeftButton)
+assert(unownedRow.dragButton and not unownedRow.dragButton:IsShown(), "Unowned pet icon must not expose pickup dragButton")
+
+-- Dragging an owned PetList row puts the pet on the cursor via C_PetJournal.PickupPet (enables dropping on action bars)
+ClearCursor()
+ownedRow.scripts.OnDragStart(ownedRow)
+local cType, cPet = GetCursorInfo()
+assert(cType == "battlepet" and cPet == ownedRow.pet.petID, "Dragging owned PetList row must call C_PetJournal.PickupPet")
+
+-- Dragging an unowned row does not put anything on the cursor
+ClearCursor()
+unownedRow.scripts.OnDragStart(unownedRow)
+assert(GetCursorInfo() == nil, "Dragging unowned PetList row must not pick up a pet")
+
+-- Clicking the PetList icon dragButton also picks up the pet (matching Blizzard PetJournalDragButtonMixin)
+ownedRow.dragButton.scripts.OnClick(ownedRow.dragButton, "LeftButton")
+cType, cPet = GetCursorInfo()
+assert(cType == "battlepet" and cPet == ownedRow.pet.petID, "Left-clicking PetList dragButton must pick up pet")
+
+-- Dropping the cursor pet onto Loadout Slot 2 slots it and clears cursor
+local loadCard2 = ns.LoadoutPanel.cards[2]
+assert(loadCard2.clickOverlay.dragButtons and loadCard2.clickOverlay.dragButtons.LeftButton)
+assert(loadCard2.dragButton and loadCard2.dragButton.dragButtons.LeftButton)
+loadCard2.clickOverlay.scripts.OnReceiveDrag(loadCard2.clickOverlay)
+assert(slottedPets[2] == ownedRow.pet.petID and GetCursorInfo() == nil, "Dropping cursor pet onto Loadout slot must slot pet and clear cursor")
+
+-- Dragging a pet OUT of Loadout Slot 2 picks it up onto the cursor (for action bars or slot reordering)
+loadCard2.clickOverlay.scripts.OnDragStart(loadCard2.clickOverlay)
+cType, cPet = GetCursorInfo()
+assert(cType == "battlepet" and cPet == ownedRow.pet.petID, "Dragging Loadout slot must pick up its pet")
+
+-- Combat lockdown blocks dropping a cursor pet into a Loadout slot
+combat = true
+local prevSlot3 = slottedPets[3]
+ns.LoadoutPanel.cards[3].clickOverlay.scripts.OnReceiveDrag(ns.LoadoutPanel.cards[3].clickOverlay)
+assert(slottedPets[3] == prevSlot3, "Combat lockdown must prevent changing Loadout slot via drag-drop")
+combat = false
+ClearCursor()
+
+-- PetCard iconBtn picks up inspected owned pet, and hides for uncollected pet or nil
+ns.PetCard:SetPet(ownedRow.pet)
+assert(ns.PetCard.iconBtn and ns.PetCard.iconBtn:IsShown() and ns.PetCard.iconBtn.dragButtons.LeftButton)
+ns.PetCard.iconBtn.scripts.OnDragStart(ns.PetCard.iconBtn)
+cType, cPet = GetCursorInfo()
+assert(cType == "battlepet" and cPet == ownedRow.pet.petID, "Dragging PetCard icon must pick up inspected pet")
+ClearCursor()
+ns.PetCard:SetPet(unownedRow.pet)
+assert(not ns.PetCard.iconBtn:IsShown(), "PetCard iconBtn must hide for uncollected pet")
+ns.PetCard:SetPet(ownedRow.pet)
+
+-- Shift-click chat linking and battle-stone spell targeting work through shared helpers
+chatLinkModified = true
+lastChatLink = nil
+ownedRow.scripts.OnClick(ownedRow, "LeftButton")
+assert(lastChatLink and lastChatLink:find(ownedRow.pet.petID, 1, true), "Shift-click on PetList row must insert battle pet link")
+chatLinkModified = false
+spellTargeting = true
+lastSpellTargetPetID = nil
+ownedRow.scripts.OnClick(ownedRow, "LeftButton")
+assert(lastSpellTargetPetID == ownedRow.pet.petID and not spellTargeting, "Spell targeting click must target clicked battle pet")
+
+-- QueuePanel row drag picks up queued pet; dropping a <25 cursor pet onto QueuePanel queues it
+ns.Shell:SetLeftTab("queue")
+local qRow1 = ns.QueuePanel.rows[1]
+assert(qRow1 and qRow1:IsShown() and qRow1.dragButtons and qRow1.dragButtons.LeftButton)
+qRow1.scripts.OnDragStart(qRow1)
+cType, cPet = GetCursorInfo()
+assert(cType == "battlepet" and cPet == qRow1.petID, "Dragging QueuePanel row must pick up queued pet")
+ClearCursor()
+C_PetJournal.PickupPet("BattlePet-0-000000000007") -- Elwynn Lamb (lvl 12 < 25)
+ns.QueuePanel.inset.scripts.OnReceiveDrag(ns.QueuePanel.inset)
+assert(ns.Queue:Contains("BattlePet-0-000000000007") and GetCursorInfo() == nil, "Dropping unmaxed pet onto QueuePanel must enqueue it")
+
+-- Pooled row reuse: filtering Missing Only hides dragButton on row 1, then clearing restores it
+ns.Shell:SetLeftTab("pets")
+ns.PetListPanel.filters.missingOnly = true
+ns.PetListPanel:Refresh()
+assert(ns.PetListPanel.rows[1]:IsShown() and not ns.PetListPanel.rows[1].pet.isOwned)
+assert(not ns.PetListPanel.rows[1].dragButton:IsShown(), "Reused row for unowned pet must hide dragButton")
+ns.PetListPanel.filters.missingOnly = false
+ns.PetListPanel:Refresh()
+assert(ns.PetListPanel.rows[1].pet.isOwned and ns.PetListPanel.rows[1].dragButton:IsShown(), "Reused row for owned pet must show dragButton")
 
 -- Verify TeamsPanel hover preview
 ns.Shell:SetLeftTab("teams")

@@ -24,6 +24,33 @@ function PetCard:Create(parent)
     if iconBorder.SetAtlas then iconBorder:SetAtlas("PetJournal-BattleSlot-IconBorder", false) end
     self.iconBorder = iconBorder
 
+    -- Native PetJournalPetCard.PetInfo drag button over the portrait icon
+    local iconBtn = CreateFrame("Button", nil, child)
+    iconBtn:SetAllPoints(icon)
+    iconBtn:RegisterForClicks("LeftButtonUp")
+    iconBtn:RegisterForDrag("LeftButton")
+    iconBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    iconBtn:SetScript("OnDragStart", function()
+        ns.Style.PickupPet(PetCard.currentPet)
+    end)
+    iconBtn:SetScript("OnClick", function()
+        if ns.Style.TryLinkPet(PetCard.currentPet) then return end
+        if ns.Style.TrySpellTargetPet(PetCard.currentPet) then return end
+        if ns.Style.GetCursorBattlePet() then
+            if type(ClearCursor) == "function" then ClearCursor() end
+            return
+        end
+        ns.Style.PickupPet(PetCard.currentPet)
+    end)
+    iconBtn:SetScript("OnEnter", function(self)
+        if PetCard.currentPet then
+            ns.Style.ShowPetTooltip(self, PetCard.currentPet, "Click or drag icon to place on Action Bar or Loadout")
+        end
+    end)
+    iconBtn:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
+    iconBtn:Hide()
+    self.iconBtn = iconBtn
+
     local nameText = child:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, 0)
     nameText:SetPoint("RIGHT", child, "RIGHT", -4, 0)
@@ -117,6 +144,7 @@ function PetCard:SetPet(pet)
     self.content:SetWidth(width)
 
     if not pet then
+        if self.iconBtn then self.iconBtn:Hide() end
         self.icon:SetTexture("Interface\\Icons\\INV_Pet_BattlePetTraining")
         self.nameText:SetText("|cffffd200Select a pet to inspect|r")
         self.metaText:SetText("Click any pet in the Pet List, Loadout, or Zone Tracker.")
@@ -130,6 +158,9 @@ function PetCard:SetPet(pet)
         return
     end
     self.abilitiesHeader:Show()
+    if self.iconBtn then
+        self.iconBtn:SetShown(ns.Style.GetPickupPetID(pet) ~= nil)
+    end
 
     local spInfo = pet.speciesID and ns.PetCache:GetSpeciesInfo(pet.speciesID) or nil
     local petTypeInfo = ns.PET_TYPES[pet.petType or (spInfo and spInfo.petType) or 1]

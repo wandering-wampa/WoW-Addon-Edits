@@ -9,7 +9,7 @@
   * One-click **Undock** opens a movable, resizable, portrait-free Retail standalone window (starts closed on login and UI reload).
 * **Team Management & Active 3-Pet Loadout:**
   * Active Team strip above the loadout with one-click **Edit**, **Notes**, and **Script** buttons (opening a dedicated, movable **Team Notes & Script** window decoupled from the Pet Card).
-  * Active 3-slot loadout cards styled with Blizzard's native `PetJournal-BattleSlot-Active` texture, pet family embossing, rarity-colored icon borders, native `PetJournal-HealthBar` / `PetJournal-ExpBar` bars, and native 2-choice ability flyout dropdowns (with locked-level overlays, full `PetJournalPrimaryAbilityTooltip`, and right-click quick-swap).
+  * Active 3-slot loadout cards styled with Blizzard's native `PetJournal-BattleSlot-Active` texture, pet family embossing, rarity-colored icon borders, native `PetJournal-HealthBar` / `PetJournal-ExpBar` bars, native 2-choice ability flyout dropdowns (with locked-level overlays, full `PetJournalPrimaryAbilityTooltip`, and right-click quick-swap), and full native pet drag-and-drop (`C_PetJournal.PickupPet`) to action bars, loadout slots, and the leveling queue across the Pet List, Loadout, Pet Card, Queue, and Zone Tracker (plus Shift-click chat linking and battle-stone targeting).
   * Full **Save / Edit Team Dialog** with custom team groups, per-slot modes (Specific Pet, Leveling, Random by family, Ignored), target NPC binding, and leveling queue HP/XP/expected-damage preferences.
   * Grouped team browser and pre-populated **Trainer Targets** regional directory (built from Blizzard's `AreaPOI` / `UiMap` DB2s) with native 25-unit gold category headers, hover team previews, target-change floating prompt, favorites, win/loss tracking, and smart breed-preferring team loading.
   * Isolated secure utility buttons for **Revive Battle Pets**, **Battle Pet Bandage**, **Safari Hat**, and **Magical Pet Treats**.
@@ -100,7 +100,7 @@ What `tools/test_critter_deck.py` verifies:
 * Xu-Fu / Rematch v4 & v5 import/export strings, bulk paste, and `BEGIN PET BATTLE SCRIPT` extraction.
 * Smart breed-preferring team loading, leveling queue preference filtering/graduation, and Midnight `issecretvalue` / `InCombatLockdown` safety.
 * Battle script lexer/parser/evaluator (nested `if/endif`, operator precedence, 38 conditions, hardware-event execution).
-* Day-1 `PetJournal` zero-resize docking (`y = -60` portrait clearance), native `PetJournalPrimaryAbilityTooltip` + 2-choice ability flyout, pooled row reuse, `MENU_WORLD_MAP_TRACKING` hook, canvas map button/overlay, mouseover wild pet sighting recording, and strict Blizzard template contracts (rejecting removed global `MouseIsOver` and invalid `WowStyle1FilterDropdownTemplate` methods).
+* Day-1 `PetJournal` zero-resize docking (`y = -60` portrait clearance), native `PetJournalPrimaryAbilityTooltip` + 2-choice ability flyout, native pet drag-and-drop (`C_PetJournal.PickupPet` / `OnReceiveDrag` / Shift-click links / battle-stone targeting), pooled row reuse, `MENU_WORLD_MAP_TRACKING` hook, canvas map button/overlay, mouseover wild pet sighting recording, and strict Blizzard template contracts (rejecting removed global `MouseIsOver` and invalid `WowStyle1FilterDropdownTemplate` methods).
 
 ### 4. Troubleshooting Future Blizzard API / UI Changes
 

@@ -108,12 +108,40 @@ local function SetupFilterDropdown(dropdown)
     end
 end
 
+local function OpenPetContextMenu(owner, pet)
+    if not pet or not MenuUtil or not MenuUtil.CreateContextMenu then return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle(pet.name)
+        if pet.isOwned and pet.petID then
+            for s = 1, 3 do
+                root:CreateButton("Put in Loadout Slot " .. s, function()
+                    if C_PetJournal and C_PetJournal.SetPetLoadOutInfo and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+                        C_PetJournal.SetPetLoadOutInfo(s, pet.petID)
+                        ns:Emit("LOADOUT_UPDATED")
+                    end
+                end)
+            end
+            if (pet.level or 25) < 25 then
+                root:CreateButton("Add to Leveling Queue", function() ns.Queue:Add(pet.petID) end)
+                root:CreateButton("Add to Top of Queue", function() ns.Queue:Add(pet.petID, true) end)
+            end
+            if C_PetJournal and C_PetJournal.SummonPetByGUID then
+                root:CreateButton("Summon Pet", function() C_PetJournal.SummonPetByGUID(pet.petID) end)
+            end
+        end
+        root:CreateButton("Inspect Pet Card", function()
+            if ns.Shell then ns.Shell:ShowPetCard(pet) end
+        end)
+    end)
+end
+
 local function AcquireRow(parent, idx)
     local row = PetListPanel.rows[idx]
     if row then return row end
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:RegisterForDrag("LeftButton")
     ns.Style.AttachExclusiveHighlights(row)
     ns.Style.AttachRowSeparator(row)
 
@@ -121,6 +149,42 @@ local function AcquireRow(parent, idx)
     icon:SetSize(34, 34)
     icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon = icon
+
+    -- Native Blizzard PetJournal-style icon dragButton (click or drag icon to pick up for action bars/loadout)
+    local dragButton = CreateFrame("Button", nil, row)
+    dragButton:SetAllPoints(icon)
+    dragButton:SetFrameLevel((row:GetFrameLevel() or 1) + 2)
+    dragButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    dragButton:RegisterForDrag("LeftButton")
+    dragButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    dragButton:SetScript("OnDragStart", function()
+        ns.Style.PickupPet(row.pet)
+    end)
+    dragButton:SetScript("OnClick", function(self, button)
+        local pet = row.pet
+        if not pet then return end
+        if button == "RightButton" then
+            PetListPanel.selectedPetID = pet.petID or pet.speciesID
+            OpenPetContextMenu(self, pet)
+            return
+        end
+        if ns.Style.TryLinkPet(pet) then return end
+        if ns.Style.TrySpellTargetPet(pet) then return end
+        if ns.Style.GetCursorBattlePet() then
+            if type(ClearCursor) == "function" then ClearCursor() end
+            return
+        end
+        ns.Style.PickupPet(pet)
+    end)
+    dragButton:SetScript("OnEnter", function(self)
+        if row.pet then
+            ns.Style.ShowPetTooltip(self, row.pet, "Click/Drag icon: Action Bar or Slot  •  Right-click: Options")
+        end
+    end)
+    dragButton:SetScript("OnLeave", function()
+        ns.Style.HidePetTooltip()
+    end)
+    row.dragButton = dragButton
 
     -- Blizzard PetJournal family embossing watermark (exact TexCoords from Blizzard_PetCollection.xml)
     local typeEmboss = row:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -165,43 +229,31 @@ local function AcquireRow(parent, idx)
     breed:SetJustifyH("RIGHT")
     row.breed = breed
 
+    row:SetScript("OnDragStart", function(self)
+        ns.Style.PickupPet(self.pet)
+    end)
+
     row:SetScript("OnClick", function(self, button)
         local pet = self.pet
         if not pet then return end
         PetListPanel.selectedPetID = pet.petID or pet.speciesID
         if button == "LeftButton" then
+            if ns.Style.TryLinkPet(pet) then return end
+            if ns.Style.TrySpellTargetPet(pet) then return end
+            if ns.Style.GetCursorBattlePet() then
+                if type(ClearCursor) == "function" then ClearCursor() end
+                return
+            end
             if ns.Shell then ns.Shell:ShowPetCard(pet) end
             PetListPanel:RefreshSelection()
-        elseif button == "RightButton" and MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(self, function(_, root)
-                root:CreateTitle(pet.name)
-                if pet.isOwned and pet.petID then
-                    for s = 1, 3 do
-                        root:CreateButton("Put in Loadout Slot " .. s, function()
-                            if C_PetJournal and C_PetJournal.SetPetLoadOutInfo and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
-                                C_PetJournal.SetPetLoadOutInfo(s, pet.petID)
-                                ns:Emit("LOADOUT_UPDATED")
-                            end
-                        end)
-                    end
-                    if (pet.level or 25) < 25 then
-                        root:CreateButton("Add to Leveling Queue", function() ns.Queue:Add(pet.petID) end)
-                        root:CreateButton("Add to Top of Queue", function() ns.Queue:Add(pet.petID, true) end)
-                    end
-                    if C_PetJournal and C_PetJournal.SummonPetByGUID then
-                        root:CreateButton("Summon Pet", function() C_PetJournal.SummonPetByGUID(pet.petID) end)
-                    end
-                end
-                root:CreateButton("Inspect Pet Card", function()
-                    if ns.Shell then ns.Shell:ShowPetCard(pet) end
-                end)
-            end)
+        elseif button == "RightButton" then
+            OpenPetContextMenu(self, pet)
         end
     end)
 
     row:SetScript("OnEnter", function(self)
         if self.pet then
-            ns.Style.ShowPetTooltip(self, self.pet, "Left-click: Inspect  •  Right-click: Slot or Queue")
+            ns.Style.ShowPetTooltip(self, self.pet, "Left-click: Inspect  •  Drag: Action Bar or Slot  •  Right-click: Options")
         end
     end)
     row:SetScript("OnLeave", function()
@@ -300,12 +352,16 @@ function PetListPanel:Refresh()
         end
 
         local key = pet.petID or pet.speciesID
+        if row.dragButton then
+            row.dragButton:SetShown(ns.Style.GetPickupPetID(pet) ~= nil)
+        end
         row:SetSelected(key == self.selectedPetID)
         row:Show()
     end
 
     for i = count + 1, #self.rows do
         self.rows[i].pet = nil
+        if self.rows[i].dragButton then self.rows[i].dragButton:Hide() end
         self.rows[i]:SetSelected(false)
         self.rows[i]:Hide()
     end

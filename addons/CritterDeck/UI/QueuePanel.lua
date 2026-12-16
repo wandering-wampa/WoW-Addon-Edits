@@ -6,11 +6,24 @@ ns.QueuePanel = QueuePanel
 
 local ROW_HEIGHT = 32
 
+local function DropCursorPetIntoQueue()
+    local petID = ns.Style.GetCursorBattlePet()
+    if not petID then return false end
+    local ok, err = ns.Queue:Add(petID)
+    if not ok and err then
+        ns.Print(err)
+    end
+    if type(ClearCursor) == "function" then ClearCursor() end
+    return true
+end
+
 local function AcquireRow(parent, idx)
     local row = QueuePanel.rows[idx]
     if row then return row end
     row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:RegisterForDrag("LeftButton")
     ns.Style.AttachExclusiveHighlights(row)
     ns.Style.AttachRowSeparator(row)
 
@@ -52,12 +65,21 @@ local function AcquireRow(parent, idx)
     end)
     row.upBtn = upBtn
 
+    row:SetScript("OnDragStart", function(self)
+        ns.Style.PickupPet(self.pet or self.petID)
+    end)
+    row:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoQueue()
+    end)
     row:SetScript("OnClick", function(self)
+        if DropCursorPetIntoQueue() then return end
+        if ns.Style.TryLinkPet(self.pet or self.petID) then return end
+        if ns.Style.TrySpellTargetPet(self.pet or self.petID) then return end
         if self.pet and ns.Shell then ns.Shell:ShowPetCard(self.pet) end
     end)
     row:SetScript("OnEnter", function(self)
         if self.pet then
-            ns.Style.ShowPetTooltip(self, self.pet, "Leveling Queue #" .. tostring(self.queueIndex or ""))
+            ns.Style.ShowPetTooltip(self, self.pet, "Leveling Queue #" .. tostring(self.queueIndex or "") .. "  •  Drag: Action Bar or Slot")
         end
     end)
     row:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
@@ -112,9 +134,15 @@ function QueuePanel:Create(parent)
     local inset = ns.Style.CreateInset(frame, "Professions-Recipe-Background", false)
     inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -28)
     inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    inset:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoQueue()
+    end)
     self.inset = inset
 
     local scroll, child = ns.Style.CreateSlimScroll(inset, "CritterDeckQueueScroll")
+    scroll:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoQueue()
+    end)
     self.scroll = scroll
     self.content = child
 

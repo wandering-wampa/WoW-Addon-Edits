@@ -137,21 +137,96 @@ ns:RegisterWoWEvent("GLOBAL_MOUSE_DOWN", function()
     end
 end)
 
+local function DropCursorPetIntoSlot(slotIndex)
+    local petID = ns.Style.GetCursorBattlePet()
+    if not petID then return false end
+    if type(InCombatLockdown) == "function" and InCombatLockdown() then
+        ns.Print("Cannot change battle pet loadout during combat.")
+        return true
+    end
+    if C_PetJournal and C_PetJournal.SetPetLoadOutInfo then
+        C_PetJournal.SetPetLoadOutInfo(slotIndex, petID)
+        if type(ClearCursor) == "function" then ClearCursor() end
+        if type(PlaySound) == "function" and SOUNDKIT and SOUNDKIT.IG_ABILITY_ICON_DROP then
+            PlaySound(SOUNDKIT.IG_ABILITY_ICON_DROP)
+        end
+        ns:Emit("LOADOUT_UPDATED")
+        return true
+    end
+    return false
+end
+
+local function OpenSlotContextMenu(card, slotIndex)
+    if not card.pet or not MenuUtil or not MenuUtil.CreateContextMenu then return end
+    MenuUtil.CreateContextMenu(card, function(_, root)
+        root:CreateTitle(card.pet.name or ("Slot " .. slotIndex))
+        root:CreateButton("Inspect Pet Card", function()
+            if ns.Shell then ns.Shell:ShowPetCard(card.pet) end
+        end)
+        if card.pet.petID and C_PetJournal and C_PetJournal.SummonPetByGUID then
+            root:CreateButton("Summon Pet", function()
+                C_PetJournal.SummonPetByGUID(card.pet.petID)
+            end)
+        end
+        if card.pet.petID and (card.pet.level or 25) < 25 then
+            root:CreateButton("Add to Leveling Queue", function()
+                ns.Queue:Add(card.pet.petID)
+            end)
+        end
+    end)
+end
+
 local function CreateSlotCard(parent, slotIndex)
     local card = ns.Style.CreateInset(parent, "PetJournal-BattleSlot-Active", false)
     card:SetHeight(72)
     card.slot = slotIndex
+    card:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoSlot(slotIndex)
+    end)
 
     local clickOverlay = CreateFrame("Button", nil, card)
     clickOverlay:SetPoint("TOPLEFT", 2, -2)
     clickOverlay:SetPoint("BOTTOMRIGHT", -110, 2)
     clickOverlay:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    clickOverlay:RegisterForDrag("LeftButton")
     card.clickOverlay = clickOverlay
 
     local icon = card:CreateTexture(nil, "ARTWORK")
     icon:SetSize(36, 36)
     icon:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
     card.icon = icon
+
+    -- Native Blizzard PetJournalLoadoutDragButtonMixin equivalent over the slot icon
+    local dragButton = CreateFrame("Button", nil, card)
+    dragButton:SetAllPoints(icon)
+    dragButton:SetFrameLevel((clickOverlay:GetFrameLevel() or 1) + 2)
+    dragButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    dragButton:RegisterForDrag("LeftButton")
+    dragButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    dragButton:SetScript("OnDragStart", function()
+        ns.Style.PickupPet(card.pet)
+    end)
+    dragButton:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoSlot(slotIndex)
+    end)
+    dragButton:SetScript("OnClick", function(_, button)
+        LoadoutPanel:HideFlyout()
+        if button == "RightButton" then
+            OpenSlotContextMenu(card, slotIndex)
+            return
+        end
+        if DropCursorPetIntoSlot(slotIndex) then return end
+        if card.pet and ns.Style.TryLinkPet(card.pet) then return end
+        if card.pet and ns.Style.TrySpellTargetPet(card.pet) then return end
+        ns.Style.PickupPet(card.pet)
+    end)
+    dragButton:SetScript("OnEnter", function(self)
+        if card.pet then
+            ns.Style.ShowPetTooltip(self, card.pet, "Click/Drag icon: Action Bar or Slot  •  Right-click: Options")
+        end
+    end)
+    dragButton:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
+    card.dragButton = dragButton
 
     -- Native pet-family embossing watermark matching Blizzard's Battle Pet Slots
     local typeEmboss = card:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -288,32 +363,28 @@ local function CreateSlotCard(parent, slotIndex)
 
     clickOverlay:SetScript("OnEnter", function(self)
         if card.pet then
-            ns.Style.ShowPetTooltip(self, card.pet, "Left-click: Pet Card  •  Right-click: Options")
+            ns.Style.ShowPetTooltip(self, card.pet, "Left-click: Pet Card  •  Drag: Action Bar or Slot  •  Right-click: Options")
         end
     end)
     clickOverlay:SetScript("OnLeave", function() ns.Style.HidePetTooltip() end)
+    clickOverlay:SetScript("OnDragStart", function()
+        ns.Style.PickupPet(card.pet)
+    end)
+    clickOverlay:SetScript("OnReceiveDrag", function()
+        DropCursorPetIntoSlot(slotIndex)
+    end)
 
     clickOverlay:SetScript("OnClick", function(_, button)
         LoadoutPanel:HideFlyout()
-        if button == "LeftButton" and card.pet and ns.Shell then
-            ns.Shell:ShowPetCard(card.pet)
-        elseif button == "RightButton" and card.pet and MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(card, function(_, root)
-                root:CreateTitle(card.pet.name or ("Slot " .. slotIndex))
-                root:CreateButton("Inspect Pet Card", function()
-                    if ns.Shell then ns.Shell:ShowPetCard(card.pet) end
-                end)
-                if card.pet.petID and C_PetJournal and C_PetJournal.SummonPetByGUID then
-                    root:CreateButton("Summon Pet", function()
-                        C_PetJournal.SummonPetByGUID(card.pet.petID)
-                    end)
-                end
-                if card.pet.petID and (card.pet.level or 25) < 25 then
-                    root:CreateButton("Add to Leveling Queue", function()
-                        ns.Queue:Add(card.pet.petID)
-                    end)
-                end
-            end)
+        if button == "LeftButton" then
+            if DropCursorPetIntoSlot(slotIndex) then return end
+            if card.pet and ns.Style.TryLinkPet(card.pet) then return end
+            if card.pet and ns.Style.TrySpellTargetPet(card.pet) then return end
+            if card.pet and ns.Shell then
+                ns.Shell:ShowPetCard(card.pet)
+            end
+        elseif button == "RightButton" then
+            OpenSlotContextMenu(card, slotIndex)
         end
     end)
 
@@ -348,6 +419,9 @@ function LoadoutPanel:Refresh()
         local info = slots[i]
         local pet = info and info.pet or nil
         card.pet = pet
+        if card.dragButton then
+            card.dragButton:SetShown(ns.Style.GetPickupPetID(pet) ~= nil)
+        end
         local teamSlot = activeTeam and activeTeam.pets and activeTeam.pets[i] or nil
         local tagSuffix = ""
         if teamSlot and teamSlot.slotType == "leveling" then
