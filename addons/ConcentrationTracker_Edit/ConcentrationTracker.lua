@@ -120,6 +120,7 @@ local frame = CreateFrame("Frame")
 
 -- Реєструємо основні події для завантаження та збереження аддона
 frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LOGOUT")
 
 -- Події вікна професії: запис при відкритті, зміні джерела даних і після крафту (не при CLOSE — API може бути недійсним, зайві помилки в чаті)
@@ -9456,8 +9457,10 @@ function ns.OnAddonLoaded()
     SlashCmdList["CONCENTRATION"] = ns.HandleSlashCommand
 
     CreateAddonToggleButton()
-    ns.RegisterLDB()
-    CreateMinimapButton()
+    if IsLoggedIn and IsLoggedIn() then
+        ns.RegisterLDB()
+        CreateMinimapButton()
+    end
     if ConcentrationTrackerSettings.hideFloatingButton and ConcentrationTrackerToggleButton then
         ConcentrationTrackerToggleButton:Hide()
     end
@@ -9508,7 +9511,10 @@ function ns.OnProfessionEvent(event)
 end
 
 function ns.OnGameEvent(event, arg1)
-    if event == "PLAYER_LOGOUT" then
+    if event == "PLAYER_LOGIN" then
+        ns.RegisterLDB()
+        CreateMinimapButton()
+    elseif event == "PLAYER_LOGOUT" then
         CancelAddonTimers()
     elseif event == "CURRENCY_DISPLAY_UPDATE" then
         ns.OnCurrencyDisplayUpdate(arg1)
