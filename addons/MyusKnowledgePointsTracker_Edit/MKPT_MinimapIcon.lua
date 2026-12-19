@@ -8,7 +8,7 @@ local minimapIcon = LibStub("LibDBIcon-1.0")
 local MKPT_LDB = LibStub("LibDataBroker-1.1"):NewDataObject("MyusKnowledgePointsTracker", {
   type = "data source",
   text = L["Knowledge Point Tracker"],
-  icon = "Interface\\AddOns\\" .. AddonName .. "\\Textures\\MKPT_Minimap",
+  icon = "Interface\\Icons\\INV_Misc_Book_11",
   OnClick = function(_, buttonName)
     if buttonName == "LeftButton" then
       if IsControlKeyDown() then
@@ -39,6 +39,14 @@ local MKPT_LDB = LibStub("LibDataBroker-1.1"):NewDataObject("MyusKnowledgePoints
 function MKPT_env.InitializeMinimapIcon()
   local db = MKPT_env.db
   minimapIcon:Register(AddonName, MKPT_LDB, db.minimap)
+  local button = minimapIcon.GetMinimapButton and minimapIcon:GetMinimapButton(AddonName)
+  if button and button.icon and button.CreateMaskTexture and button.icon.AddMaskTexture and not button._mkptMask then
+    local mask = button:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+    mask:SetAllPoints(button.icon)
+    button.icon:AddMaskTexture(mask)
+    button._mkptMask = mask
+  end
   if not db.minimap.hide then
     minimapIcon:Show(AddonName)
   end

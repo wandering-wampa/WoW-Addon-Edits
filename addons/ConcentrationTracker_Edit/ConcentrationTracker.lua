@@ -9606,19 +9606,26 @@ function CreateMinimapButton()
     MinimapButton:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local background = MinimapButton:CreateTexture(nil, "BACKGROUND")
-    background:SetSize(21, 21)
+    background:SetSize(24, 24)
     background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    background:SetPoint("TOPLEFT", 7, -5)
+    background:SetPoint("CENTER", 0, 0)
 
     local icon = MinimapButton:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(20, 20)
+    icon:SetSize(18, 18)
     icon:SetTexture("Interface\\Icons\\INV_Misc_CuriousCoin")
-    icon:SetPoint("TOPLEFT", 7, -5)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+    if MinimapButton.CreateMaskTexture and icon.AddMaskTexture then
+        local mask = MinimapButton:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+    end
 
     local border = MinimapButton:CreateTexture(nil, "OVERLAY")
-    border:SetSize(54, 54)
+    border:SetSize(50, 50)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    border:SetPoint("TOPLEFT")
+    border:SetPoint("TOPLEFT", 0, 0)
 
     local function UpdatePosition()
         if not ConcentrationTrackerSettings or not ConcentrationTrackerSettings.minimap then

@@ -42,20 +42,27 @@ local function CreateLauncher()
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local bg = button:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(21, 21)
+    bg:SetSize(24, 24)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    bg:SetPoint("TOPLEFT", 7, -5)
+    bg:SetPoint("CENTER", 0, 0)
 
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(20, 20)
+    icon:SetSize(18, 18)
     icon:SetTexture("Interface\\Icons\\INV_Pet_BattlePetTraining")
-    icon:SetPoint("TOPLEFT", 7, -5)
+    icon:SetPoint("CENTER", 0, 0)
+    if icon.SetTexCoord then icon:SetTexCoord(0.05, 0.95, 0.05, 0.95) end
+    if button.CreateMaskTexture and icon.AddMaskTexture then
+        local mask = button:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+    end
     button.icon = icon
 
     local border = button:CreateTexture(nil, "OVERLAY")
-    border:SetSize(54, 54)
+    border:SetSize(50, 50)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    border:SetPoint("TOPLEFT")
+    border:SetPoint("TOPLEFT", 0, 0)
 
     button:SetScript("OnClick", function(_, mouseBtn)
         if mouseBtn == "RightButton" then
