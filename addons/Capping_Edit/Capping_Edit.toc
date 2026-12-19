@@ -1,0 +1,56 @@
+## Interface: 11508, 11509, 16001, 20505, 20506, 30405, 38002, 40402, 50503, 50504, 120200, 120105, 120107
+## Version: v12.1.30-native.1
+## Title: Capping_Edit
+## IconTexture: Interface\Icons\INV_BannerPVP_02
+## Author: Funkeh
+## Notes: Battleground timers and other PvP features.
+## Notes-deDE: Battleground timers and other PvP features.
+## Notes-ruRU: Battleground timers and other PvP features.
+## Notes-zhCN: 战场计时工具和其他 PvP 特性。
+## Notes-zhTW: Battleground timers and other PvP features.
+## Notes-koKR: 전장 타이머와 기타 PvP 기능입니다.
+## Notes-frFR: Battleground timers and other PvP features.
+## Notes-esES: Battleground timers and other PvP features.
+## Notes-esMX: Battleground timers and other PvP features.
+## Notes-itIT: Battleground timers and other PvP features.
+## Notes-ptBR: Battleground timers and other PvP features.
+## SavedVariables: CappingSettings
+## LoadSavedVariablesFirst: 1
+
+## X-Category: Battlegrounds/PvP
+## X-Credits: TotalPackage
+## X-Website: https://github.com/BigWigsMods/Capping
+## OptionalDeps: Ace3, LibSharedMedia-3.0, LibCandyBar-3.0, LibDDI-1.0
+## X-Embeds: Ace3, LibSharedMedia-3.0, LibCandyBar-3.0, LibDDI-1.0
+## X-License: All Rights Reserved: You are free to fork and modify on GitHub, please ask us about anything else.
+## X-Curse-Project-ID: 20143
+## X-WoWI-ID: 11177
+## X-Wago-ID: Rn6VXOGd
+
+embeds.xml
+Locales\enUS.lua
+Locales\[TextLocale].lua [AllowLoadTextLocale deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW]
+Core.lua
+Debug.lua
+
+Modules\AlteracValley.lua
+Modules\ArathiBasin.lua
+Modules\Arena.lua [AllowLoadGameType standard, tbc, wrath, cata, mists]
+Modules\Ashran.lua [AllowLoadGameType standard]
+Modules\DeephaulRavine.lua [AllowLoadGameType standard]
+Modules\DeepwindGorge.lua [AllowLoadGameType standard, mists]
+Modules\EyeOfTheStorm.lua [AllowLoadGameType standard, tbc, wrath, cata, mists]
+Modules\Gilneas.lua [AllowLoadGameType standard, cata, mists]
+Modules\IsleOfConquest.lua [AllowLoadGameType standard, wrath, cata, mists]
+Modules\QueueTimers.lua
+Modules\Wintergrasp.lua [AllowLoadGameType standard]
+Modules\SlayersRise.lua [AllowLoadGameType standard]
+Modules\TempleOfKotmogu.lua [AllowLoadGameType standard]
+Modules\WarsongGulchTwinPeaks.lua
+Modules\DarkspearIslands.lua [ExcludeLoadGameType standard, classic][AllowLoadGameType camelot]
+
+OptionsLocales\enUS.lua
+OptionsLocales\[TextLocale].lua [AllowLoadTextLocale deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW]
+Options.lua
+
+modules.xml
