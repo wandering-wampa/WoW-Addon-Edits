@@ -26,13 +26,70 @@ end
 ns.PositionLauncher = PositionLauncher
 
 function ns.RefreshMinimap()
+    local shown = ns.GetDB().settings.showMinimap ~= false
+    if ns._libDBIcon then
+        local settings = ns.GetDB().settings
+        settings.minimap = settings.minimap or { minimapPos = settings.minimapAngle or START_ANGLE }
+        settings.minimap.hide = not shown
+        if shown then
+            ns._libDBIcon:Show("CritterDeck")
+        else
+            ns._libDBIcon:Hide("CritterDeck")
+        end
+        return
+    end
     if ns.minimapButton then
-        ns.minimapButton:SetShown(ns.GetDB().settings.showMinimap ~= false)
+        ns.minimapButton:SetShown(shown)
     end
 end
 
 local function CreateLauncher()
     if not Minimap or ns.minimapButton then return end
+    local ldb = LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
+    local libDBIcon = LibStub and LibStub:GetLibrary("LibDBIcon-1.0", true)
+    if ldb and libDBIcon then
+        local settings = ns.GetDB().settings
+        settings.minimap = settings.minimap or {
+            hide = settings.showMinimap == false,
+            minimapPos = type(settings.minimapAngle) == "number" and settings.minimapAngle or START_ANGLE,
+        }
+        settings.minimap.hide = settings.showMinimap == false
+        local broker = ldb:GetDataObjectByName("CritterDeck") or ldb:NewDataObject("CritterDeck", {
+            type = "launcher",
+            label = "CritterDeck",
+            text = "CritterDeck",
+            icon = "Interface\\Icons\\INV_Pet_BattlePetTraining",
+            OnClick = function(_, mouseBtn)
+                if mouseBtn == "RightButton" then
+                    if ns.ToggleZoneTracker then ns.ToggleZoneTracker() end
+                else
+                    if ns.ToggleStandalone then ns.ToggleStandalone() end
+                end
+            end,
+            OnTooltipShow = function(tooltip)
+                if not tooltip then return end
+                tooltip:AddLine("CritterDeck")
+                tooltip:AddLine("Left-click: Toggle standalone window", 1, 1, 1)
+                tooltip:AddLine("Right-click: Toggle Zone Wild Pet Tracker", 1, 1, 1)
+                tooltip:AddLine("Drag to move around the minimap.", 0.7, 0.7, 0.7)
+            end,
+        })
+        if not libDBIcon:IsRegistered("CritterDeck") then
+            libDBIcon:Register("CritterDeck", broker, settings.minimap)
+        end
+        local ldbBtn = libDBIcon.GetMinimapButton and libDBIcon:GetMinimapButton("CritterDeck")
+        if ldbBtn and ldbBtn.icon and ldbBtn.CreateMaskTexture and ldbBtn.icon.AddMaskTexture and not ldbBtn._cdMask then
+            local mask = ldbBtn:CreateMaskTexture()
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+            mask:SetAllPoints(ldbBtn.icon)
+            ldbBtn.icon:AddMaskTexture(mask)
+            ldbBtn._cdMask = mask
+        end
+        ns._libDBIcon = libDBIcon
+        ns.minimapButton = ldbBtn
+        ns.RefreshMinimap()
+        return
+    end
     local button = CreateFrame("Button", "CritterDeckMinimapButton", Minimap)
     button:SetSize(31, 31)
     button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)

@@ -917,11 +917,22 @@ local function MarkLayoutDirty()
 end
 
 local function ApplyMinimapButtonVisibility()
-    local btn = _G.ConcentrationTrackerMinimapButton
-    if not btn or not ConcentrationTrackerSettings then
+    if not ConcentrationTrackerSettings then
         return
     end
     EnsureMinimapSettings()
+    if ns.libDBIcon then
+        if ConcentrationTrackerSettings.minimap.hide then
+            ns.libDBIcon:Hide("ConcentrationTracker_Edit")
+        else
+            ns.libDBIcon:Show("ConcentrationTracker_Edit")
+        end
+        return
+    end
+    local btn = _G.ConcentrationTrackerMinimapButton
+    if not btn then
+        return
+    end
     if ConcentrationTrackerSettings.minimap.hide then
         btn:Hide()
     else
@@ -9257,6 +9268,7 @@ function ns.RegisterLDB()
     end
     ldbObject = ldb:NewDataObject("ConcentrationTracker", {
         type = "launcher",
+        label = L["addon_name"] or "Concentration Tracker",
         text = L["addon_name"] or "Concentration Tracker",
         icon = "Interface\\Icons\\INV_Misc_CuriousCoin",
         OnClick = function(_, button)
@@ -9444,11 +9456,11 @@ function ns.OnAddonLoaded()
     SlashCmdList["CONCENTRATION"] = ns.HandleSlashCommand
 
     CreateAddonToggleButton()
+    ns.RegisterLDB()
     CreateMinimapButton()
     if ConcentrationTrackerSettings.hideFloatingButton and ConcentrationTrackerToggleButton then
         ConcentrationTrackerToggleButton:Hide()
     end
-    ns.RegisterLDB()
     ns.StartBackgroundTimers()
 end
 
@@ -9595,7 +9607,25 @@ end
 -- 7. ФУНКЦІЯ СТВОРЕННЯ КНОПКИ НА МІНІ-КАРТІ
 -- ===========================================================
 function CreateMinimapButton()
-    if ConcentrationTrackerMinimapButton then
+    if ConcentrationTrackerMinimapButton or ns.libDBIcon then
+        return
+    end
+    EnsureMinimapSettings()
+    local libDBIcon = LibStub and LibStub:GetLibrary("LibDBIcon-1.0", true)
+    if libDBIcon and ldbObject then
+        if not libDBIcon:IsRegistered("ConcentrationTracker_Edit") then
+            libDBIcon:Register("ConcentrationTracker_Edit", ldbObject, ConcentrationTrackerSettings.minimap)
+        end
+        local ldbBtn = libDBIcon.GetMinimapButton and libDBIcon:GetMinimapButton("ConcentrationTracker_Edit")
+        if ldbBtn and ldbBtn.icon and ldbBtn.CreateMaskTexture and ldbBtn.icon.AddMaskTexture and not ldbBtn._concMask then
+            local mask = ldbBtn:CreateMaskTexture()
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+            mask:SetAllPoints(ldbBtn.icon)
+            ldbBtn.icon:AddMaskTexture(mask)
+            ldbBtn._concMask = mask
+        end
+        ns.libDBIcon = libDBIcon
+        ApplyMinimapButtonVisibility()
         return
     end
     local MinimapButton = CreateFrame("Button", "ConcentrationTrackerMinimapButton", Minimap)
